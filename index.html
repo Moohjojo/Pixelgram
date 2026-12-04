@@ -76,7 +76,7 @@
       <button id="zoomInBtn" class="w-9 h-9 flex items-center justify-center rounded-xl hover:bg-zinc-800 text-zinc-200">+</button>
     </div>
 
-    <!-- INSPECTOR CARD (RESTORED) -->
+    <!-- INSPECTOR CARD -->
     <div id="inspectorCard" class="hidden fixed z-30 w-64 bg-zinc-900/95 backdrop-blur-xl border border-zinc-700/80 rounded-2xl p-3.5 shadow-2xl">
       <div class="flex items-start justify-between gap-2 mb-2.5">
         <div class="flex items-center gap-2.5 min-w-0">
@@ -230,16 +230,34 @@
       squaresData = {};
       snapshot.forEach((docSnap) => {
         const data = docSnap.data();
-        squaresData[docSnap.id] = { handle: data.handle, imageData: data.imageData, timestamp: data.timestamp };
+        squaresData[docSnap.id] = {
+          handle: data.handle,
+          imageData: data.imageData,
+          timestamp: data.timestamp,
+          status: data.status || 'claimed'
+        };
       });
       preloadSquareImages();
       updateStats();
       renderWall();
     });
 
+    function lockSquareInFirestore(key, handle) {
+      setDoc(doc(db, "squares", key), {
+        handle: handle,
+        imageData: drawCanvas.toDataURL('image/png'),
+        timestamp: 'Drawing...',
+        status: 'drawing'
+      }, { merge: true }).catch(() => {});
+    }
+
     function saveSquareToFirestore(key, handle, imageData) {
-      setDoc(doc(db, "squares", key), { handle, imageData, timestamp: 'Just now' })
-        .catch(err => showToast('Error saving: check Firestore rules', 'error'));
+      setDoc(doc(db, "squares", key), {
+        handle: handle,
+        imageData: imageData,
+        timestamp: 'Just now',
+        status: 'claimed'
+      }).catch(err => showToast('Error saving: check Firestore rules', 'error'));
     }
 
     function deleteSquareFromFirestore(key) {
@@ -259,7 +277,8 @@
     }
 
     function updateStats() {
-      document.getElementById('claimedCount').textContent = Object.keys(squaresData).length;
+      const activeCount = Object.values(squaresData).filter(s => s.status === 'claimed').length;
+      document.getElementById('claimedCount').textContent = activeCount;
     }
 
     function resizeWallCanvas() {
@@ -328,18 +347,35 @@
           const item = squaresData[`${gx},${gy}`];
           if (!item) continue;
           const sx = cellToScreenX(gx), sy = cellToScreenY(gy);
-          ctx.fillStyle = '#ffffff';
-          ctx.fillRect(sx, sy, cellPx, cellPx);
-          if (item.imgObj && item.imgObj.complete) ctx.drawImage(item.imgObj, sx, sy, cellPx, cellPx);
+          
+          if (item.status === 'drawing') {
+            ctx.fillStyle = 'rgba(56, 189, 248, 0.15)';
+            ctx.fillRect(sx, sy, cellPx, cellPx);
+            if (item.imgObj && item.imgObj.complete) {
+              ctx.globalAlpha = 0.55;
+              ctx.drawImage(item.imgObj, sx, sy, cellPx, cellPx);
+              ctx.globalAlpha = 1.0;
+            }
+            if (camera.zoom >= 1.2) {
+              ctx.fillStyle = '#38bdf8';
+              ctx.font = `bold ${Math.max(9, Math.round(10 * Math.min(camera.zoom, 2)))}px Inter, sans-serif`;
+              ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+              ctx.fillText('⚡ Drawing...', sx + cellPx / 2, sy + cellPx / 2);
+            }
+          } else {
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(sx, sy, cellPx, cellPx);
+            if (item.imgObj && item.imgObj.complete) ctx.drawImage(item.imgObj, sx, sy, cellPx, cellPx);
 
-          if (camera.zoom >= 1.5) {
-            const barH = Math.max(15, 14 * camera.zoom * 0.7);
-            ctx.fillStyle = 'rgba(9, 9, 11, 0.82)';
-            ctx.fillRect(sx, sy + cellPx - barH, cellPx, barH);
-            ctx.fillStyle = '#f472b6';
-            ctx.font = `600 ${Math.max(9, Math.round(9 * Math.min(camera.zoom, 2)))}px Inter, sans-serif`;
-            ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-            ctx.fillText('@' + item.handle, sx + cellPx / 2, sy + cellPx - barH / 2);
+            if (camera.zoom >= 1.5) {
+              const barH = Math.max(15, 14 * camera.zoom * 0.7);
+              ctx.fillStyle = 'rgba(9, 9, 11, 0.82)';
+              ctx.fillRect(sx, sy + cellPx - barH, cellPx, barH);
+              ctx.fillStyle = '#f472b6';
+              ctx.font = `600 ${Math.max(9, Math.round(9 * Math.min(camera.zoom, 2)))}px Inter, sans-serif`;
+              ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+              ctx.fillText('@' + item.handle, sx + cellPx / 2, sy + cellPx - barH / 2);
+            }
           }
         }
       }
@@ -358,12 +394,15 @@
 
       if (hoveredCell) {
         const hx = cellToScreenX(hoveredCell.x), hy = cellToScreenY(hoveredCell.y);
-        ctx.strokeStyle = squaresData[`${hoveredCell.x},${hoveredCell.y}`] ? '#38bdf8' : '#ec4899';
+        const cellKey = `${hoveredCell.x},${hoveredCell.y}`;
+        const activeSquare = squaresData[cellKey];
+        ctx.strokeStyle = activeSquare ? (activeSquare.status === 'drawing' ? '#f59e0b' : '#38bdf8') : '#ec4899';
         ctx.lineWidth = 2.5; ctx.strokeRect(hx + 1, hy + 1, cellPx - 2, cellPx - 2);
       }
     }
 
     function showInspector(cell, data, clientX, clientY) {
+      if (data.status === 'drawing') return;
       inspectorThumb.src = data.imageData;
       inspectorCoords.textContent = `(${cell.x}; ${cell.y})`;
       inspectorHandle.textContent = `@${data.handle}`;
@@ -385,7 +424,7 @@
 
     function startSecretHoldDelete(cell) {
       const key = `${cell.x},${cell.y}`;
-      if (!squaresData[key]) return;
+      if (!squaresData[key] || squaresData[key].status === 'drawing') return;
       holdTimer = setTimeout(() => {
         document.getElementById('deleteTargetCoords').textContent = `(${cell.x};${cell.y})`;
         document.getElementById('deletePinModal').classList.remove('hidden');
@@ -456,8 +495,13 @@
       if (e.target === wallCanvas) {
         const cell = screenToGridCell(e.clientX, e.clientY);
         const key = `${cell.x},${cell.y}`;
-        if (squaresData[key]) {
-          showInspector(cell, squaresData[key], e.clientX, e.clientY);
+        const target = squaresData[key];
+        if (target) {
+          if (target.status === 'drawing') {
+            showToast('Square is currently being drawn by someone!', 'error');
+          } else {
+            showInspector(cell, target, e.clientX, e.clientY);
+          }
         } else {
           hideInspector();
           activeStudioCell = cell;
@@ -512,8 +556,13 @@
       if (e.touches.length === 0 && !dragMoved && !isDragging) {
         const cell = screenToGridCell(dragStart.x, dragStart.y);
         const key = `${cell.x},${cell.y}`;
-        if (squaresData[key]) {
-          showInspector(cell, squaresData[key], dragStart.x, dragStart.y);
+        const target = squaresData[key];
+        if (target) {
+          if (target.status === 'drawing') {
+            showToast('Square is currently being drawn by someone!', 'error');
+          } else {
+            showInspector(cell, target, dragStart.x, dragStart.y);
+          }
         } else {
           hideInspector();
           activeStudioCell = cell;
@@ -576,22 +625,26 @@
       return { x: ((cx - r.left) / r.width) * drawCanvas.width, y: ((cy - r.top) / r.height) * drawCanvas.height };
     }
 
-    drawCanvas.addEventListener('mousedown', (e) => { isDrawing = true; const p = getPos(e); drawCtx.beginPath(); drawCtx.moveTo(p.x, p.y); });
-    drawCanvas.addEventListener('mousemove', (e) => {
-      if (!isDrawing) return; const p = getPos(e);
+    function handleDrawingAction(e) {
+      if (!isDrawing) return;
+      const p = getPos(e);
       drawCtx.strokeStyle = isEraser ? '#ffffff' : currentColor;
       drawCtx.lineWidth = currentBrushSize; drawCtx.lineCap = 'round'; drawCtx.lineJoin = 'round';
       drawCtx.lineTo(p.x, p.y); drawCtx.stroke();
-    });
+      
+      if (activeStudioCell) {
+        const key = `${activeStudioCell.x},${activeStudioCell.y}`;
+        const handle = document.getElementById('instaInput').value.trim().replace(/^@+/, '') || 'anonymous';
+        lockSquareInFirestore(key, handle);
+      }
+    }
+
+    drawCanvas.addEventListener('mousedown', (e) => { isDrawing = true; const p = getPos(e); drawCtx.beginPath(); drawCtx.moveTo(p.x, p.y); });
+    drawCanvas.addEventListener('mousemove', handleDrawingAction);
     window.addEventListener('mouseup', () => { if (isDrawing) { isDrawing = false; strokeHistory.push(drawCtx.getImageData(0,0,drawCanvas.width,drawCanvas.height)); } });
 
     drawCanvas.addEventListener('touchstart', (e) => { e.preventDefault(); isDrawing = true; const p = getPos(e); drawCtx.beginPath(); drawCtx.moveTo(p.x, p.y); }, { passive: false });
-    drawCanvas.addEventListener('touchmove', (e) => {
-      e.preventDefault(); if (!isDrawing) return; const p = getPos(e);
-      drawCtx.strokeStyle = isEraser ? '#ffffff' : currentColor;
-      drawCtx.lineWidth = currentBrushSize; drawCtx.lineCap = 'round'; drawCtx.lineJoin = 'round';
-      drawCtx.lineTo(p.x, p.y); drawCtx.stroke();
-    }, { passive: false });
+    drawCanvas.addEventListener('touchmove', handleDrawingAction, { passive: false });
     drawCanvas.addEventListener('touchend', () => { if (isDrawing) { isDrawing = false; strokeHistory.push(drawCtx.getImageData(0,0,drawCanvas.width,drawCanvas.height)); } });
 
     document.getElementById('publishBtn').addEventListener('click', () => {
