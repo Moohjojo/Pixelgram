@@ -76,24 +76,27 @@
       <button id="zoomInBtn" class="w-9 h-9 flex items-center justify-center rounded-xl hover:bg-zinc-800 text-zinc-200">+</button>
     </div>
 
-    <!-- INSPECTOR CARD -->
+    <!-- INSPECTOR CARD (RESTORED) -->
     <div id="inspectorCard" class="hidden fixed z-30 w-64 bg-zinc-900/95 backdrop-blur-xl border border-zinc-700/80 rounded-2xl p-3.5 shadow-2xl">
       <div class="flex items-start justify-between gap-2 mb-2.5">
         <div class="flex items-center gap-2.5 min-w-0">
-          <div class="w-12 h-12 rounded-xl bg-white border border-zinc-700 overflow-hidden shrink-0">
+          <div class="w-12 h-12 rounded-xl bg-white border border-zinc-700 overflow-hidden shrink-0 shadow-inner">
             <img id="inspectorThumb" src="" alt="Square preview" class="w-full h-full object-contain" />
           </div>
           <div class="min-w-0">
-            <span class="text-[10px] font-mono uppercase px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-300" id="inspectorCoords">(0; 0)</span>
-            <a id="inspectorInstaLink" href="#" target="_blank" rel="noopener noreferrer" class="mt-1 flex items-center gap-1 text-sm font-bold text-pink-400 truncate">
+            <div class="flex items-center gap-1">
+              <span class="text-[10px] font-mono uppercase px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-300" id="inspectorCoords">(0; 0)</span>
+            </div>
+            <a id="inspectorInstaLink" href="#" target="_blank" rel="noopener noreferrer" class="mt-1 flex items-center gap-1 text-sm font-bold text-pink-400 hover:text-pink-300 truncate">
               <span id="inspectorHandle">@username</span>
             </a>
+            <p id="inspectorTime" class="text-[11px] text-zinc-400 mt-0.5">Drawn live</p>
           </div>
         </div>
-        <button id="closeInspectorBtn" class="text-zinc-500 hover:text-zinc-300 p-1">✕</button>
+        <button id="closeInspectorBtn" class="text-zinc-500 hover:text-zinc-300 p-1 rounded-lg">✕</button>
       </div>
-      <a id="inspectorVisitBtn" href="#" target="_blank" rel="noopener noreferrer" class="w-full py-1.5 px-3 rounded-xl bg-gradient-to-r from-fuchsia-600 to-pink-600 text-white text-xs font-semibold flex items-center justify-center gap-1.5 shadow">
-        Open Instagram Profile
+      <a id="inspectorVisitBtn" href="#" target="_blank" rel="noopener noreferrer" class="w-full py-1.5 px-3 rounded-xl bg-gradient-to-r from-fuchsia-600 to-pink-600 hover:from-fuchsia-500 hover:to-pink-500 text-white text-xs font-semibold flex items-center justify-center gap-1.5 shadow transition">
+        <span>Open Instagram Profile</span>
       </a>
     </div>
   </main>
@@ -214,6 +217,14 @@
     const viewport = document.getElementById('viewport');
     const wallCanvas = document.getElementById('wallCanvas');
     const ctx = wallCanvas.getContext('2d');
+
+    const inspectorCard = document.getElementById('inspectorCard');
+    const inspectorThumb = document.getElementById('inspectorThumb');
+    const inspectorCoords = document.getElementById('inspectorCoords');
+    const inspectorHandle = document.getElementById('inspectorHandle');
+    const inspectorInstaLink = document.getElementById('inspectorInstaLink');
+    const inspectorVisitBtn = document.getElementById('inspectorVisitBtn');
+    const closeInspectorBtn = document.getElementById('closeInspectorBtn');
 
     onSnapshot(collection(db, "squares"), (snapshot) => {
       squaresData = {};
@@ -352,6 +363,26 @@
       }
     }
 
+    function showInspector(cell, data, clientX, clientY) {
+      inspectorThumb.src = data.imageData;
+      inspectorCoords.textContent = `(${cell.x}; ${cell.y})`;
+      inspectorHandle.textContent = `@${data.handle}`;
+      const igUrl = `https://instagram.com/${encodeURIComponent(data.handle)}`;
+      inspectorInstaLink.href = igUrl;
+      inspectorVisitBtn.href = igUrl;
+      inspectorCard.classList.remove('hidden');
+
+      const cardW = 256, cardH = 135;
+      let left = clientX + 14, top = clientY + 14;
+      if (left + cardW > window.innerWidth - 12) left = clientX - cardW - 14;
+      if (top + cardH > window.innerHeight - 12) top = clientY - cardH - 14;
+      inspectorCard.style.left = `${left}px`;
+      inspectorCard.style.top = `${top}px`;
+    }
+
+    function hideInspector() { inspectorCard.classList.add('hidden'); }
+    closeInspectorBtn.addEventListener('click', hideInspector);
+
     function startSecretHoldDelete(cell) {
       const key = `${cell.x},${cell.y}`;
       if (!squaresData[key]) return;
@@ -396,6 +427,7 @@
       dragStart = { x: e.clientX, y: e.clientY };
       cameraStart = { centerX: camera.centerX, centerY: camera.centerY };
       viewport.classList.add('cursor-grabbing');
+      hideInspector();
       startSecretHoldDelete(screenToGridCell(e.clientX, e.clientY));
     });
 
@@ -404,6 +436,7 @@
       if (Math.hypot(dx, dy) > 4) { dragMoved = true; cancelSecretHold(); }
       if (e.buttons === 1 && !holdTimer && dragMoved) {
         isDragging = true;
+        hideInspector();
         const cellPx = CELL_BASE_SIZE * camera.zoom;
         camera.centerX = cameraStart.centerX - dx / cellPx;
         camera.centerY = cameraStart.centerY + dy / cellPx;
@@ -424,13 +457,9 @@
         const cell = screenToGridCell(e.clientX, e.clientY);
         const key = `${cell.x},${cell.y}`;
         if (squaresData[key]) {
-          const item = squaresData[key];
-          document.getElementById('inspectorThumb').src = item.imageData;
-          document.getElementById('inspectorCoords').textContent = `(${cell.x}; ${cell.y})`;
-          document.getElementById('inspectorHandle').textContent = `@${item.handle}`;
-          document.getElementById('inspectorInstaLink').href = `https://instagram.com/${encodeURIComponent(item.handle)}`;
-          document.getElementById('inspectorCard').classList.remove('hidden');
+          showInspector(cell, squaresData[key], e.clientX, e.clientY);
         } else {
+          hideInspector();
           activeStudioCell = cell;
           document.getElementById('studioSquareBadge').textContent = `(${cell.x}; ${cell.y})`;
           resetStudioCanvas();
@@ -445,6 +474,7 @@
         dragStart = { x: e.touches[0].clientX, y: e.touches[0].clientY };
         cameraStart = { centerX: camera.centerX, centerY: camera.centerY };
         lastPinchDist = null;
+        hideInspector();
         startSecretHoldDelete(screenToGridCell(e.touches[0].clientX, e.touches[0].clientY));
       } else if (e.touches.length === 2) {
         cancelSecretHold(); isDragging = false; dragMoved = true;
@@ -460,6 +490,7 @@
         if (Math.hypot(dx, dy) > 6) { dragMoved = true; cancelSecretHold(); }
         if (dragMoved) {
           isDragging = true;
+          hideInspector();
           const cellPx = CELL_BASE_SIZE * camera.zoom;
           camera.centerX = cameraStart.centerX - dx / cellPx;
           camera.centerY = cameraStart.centerY + dy / cellPx;
@@ -482,13 +513,9 @@
         const cell = screenToGridCell(dragStart.x, dragStart.y);
         const key = `${cell.x},${cell.y}`;
         if (squaresData[key]) {
-          const item = squaresData[key];
-          document.getElementById('inspectorThumb').src = item.imageData;
-          document.getElementById('inspectorCoords').textContent = `(${cell.x}; ${cell.y})`;
-          document.getElementById('inspectorHandle').textContent = `@${item.handle}`;
-          document.getElementById('inspectorInstaLink').href = `https://instagram.com/${encodeURIComponent(item.handle)}`;
-          document.getElementById('inspectorCard').classList.remove('hidden');
+          showInspector(cell, squaresData[key], dragStart.x, dragStart.y);
         } else {
+          hideInspector();
           activeStudioCell = cell;
           document.getElementById('studioSquareBadge').textContent = `(${cell.x}; ${cell.y})`;
           resetStudioCanvas();
@@ -541,7 +568,6 @@
       if (strokeHistory.length > 1) { strokeHistory.pop(); drawCtx.putImageData(strokeHistory[strokeHistory.length - 1], 0, 0); }
     };
     document.getElementById('closeStudioBtn').onclick = () => document.getElementById('studioModal').classList.add('hidden');
-    document.getElementById('closeInspectorBtn').onclick = () => document.getElementById('inspectorCard').classList.add('hidden');
 
     function getPos(e) {
       const r = drawCanvas.getBoundingClientRect();
