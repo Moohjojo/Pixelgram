@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pixelgram - Collaborative Drawing Wall</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: #0f172a;
+            color: #f8fafc;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+        h1 { font-size: 1.8rem; margin-bottom: 5px; background: linear-gradient(to right, #38bdf8, #818cf8); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        p.subtitle { font-size: 0.9rem; color: #94a3b8; margin-bottom: 20px; text-align: center; }
+        
+        .canvas-container {
+            position: relative;
+            background: #1e293b;
+            border-radius: 12px;
+            padding: 10px;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5);
+            overflow: hidden;
+            border: 1px solid #334155;
+        }
+        
+        /* Grid of drawing blocks */
+        #grid {
+            display: grid;
+            grid-template-columns: repeat(10, 32px);
+            grid-template-rows: repeat(10, 32px);
+            gap: 2px;
+            background: #0f172a;
+            padding: 4px;
+            border-radius: 8px;
+        }
+        
+        .pixel {
+            width: 32px;
+            height: 32px;
+            background: #334155;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: transform 0.1s, background 0.2s;
+        }
+        .pixel:hover {
+            transform: scale(1.1);
+            border: 1px solid #38bdf8;
+        }
+
+        /* Modal popup for drawing & Instagram tag */
+        #modal {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.7);
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+        }
+        .modal-content {
+            background: #1e293b;
+            padding: 20px;
+            border-radius: 12px;
+            width: 90%;
+            max-width: 320px;
+            border: 1px solid #334155;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+        .modal-content h3 { font-size: 1.1rem; }
+        
+        /* Mini color picker grid */
+        .color-picker {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 8px;
+        }
+        .color-swatch {
+            height: 35px;
+            border-radius: 6px;
+            cursor: pointer;
+            border: 2px solid transparent;
+        }
+        .color-swatch.selected { border-color: #fff; transform: scale(1.05); }
+
+        input[type="text"] {
+            width: 100%;
+            padding: 10px;
+            border-radius: 6px;
+            border: 1px solid #475569;
+            background: #0f172a;
+            color: #fff;
+            font-size: 0.95rem;
+        }
+        
+        .modal-buttons {
+            display: flex;
+            gap: 10px;
+        }
+        button {
+            flex: 1;
+            padding: 10px;
+            border-radius: 6px;
+            border: none;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        #save-btn { background: #38bdf8; color: #0f172a; }
+        #cancel-btn { background: #475569; color: #fff; }
+    </style>
+</head>
+<body>
+
+    <h1>Pixelgram</h1>
+    <p class="subtitle">Tap any square, paint it, and leave your Instagram tag!</p>
+
+    <div class="canvas-container">
+        <div id="grid"></div>
+    </div>
+
+    <!-- Drawing Modal -->
+    <div id="modal">
+        <div class="modal-content">
+            <h3 id="modal-title">Customize Square</h3>
+            <div class="color-picker" id="color-picker">
+                <!-- Swatches injected via JS -->
+            </div>
+            <input type="text" id="insta-input" placeholder="Instagram (@username)" />
+            <div class="modal-buttons">
+                <button id="cancel-btn">Cancel</button>
+                <button id="save-btn">Post to Wall</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Firebase SDK Imports & App Logic -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
+        import { getFirestore, collection, setDoc, doc, getDocs, onSnapshot } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
+
+        // Your Firebase Configuration
+        const firebaseConfig = {
+            apiKey: "AIzaSyANGyqbo63DvKdgBQuKUIN4p9e7zcT9g6g",
+            authDomain: "pixelgram-59d61.firebaseapp.com",
+            projectId: "pixelgram-59d61",
+            storageBucket: "pixelgram-59d61.firebasestorage.app",
+            messagingSenderId: "57731656185",
+            appId: "1:57731656185:web:08625583f9b69f2c863528",
+            measurementId: "G-S1PQGJ1JZ5"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+
+        const GRID_SIZE = 10;
+        const gridEl = document.getElementById('grid');
+        const modalEl = document.getElementById('modal');
+        const instaInput = document.getElementById('insta-input');
+        const colorPickerEl = document.getElementById('color-picker');
+        
+        let selectedColor = '#38bdf8';
+        let activeCoords = null;
+
+        const colors = ['#ef4444', '#f97316', '#eab308', '#22c55e', '#06b6d4', '#3b82f6', '#a855f7', '#ec4899', '#ffffff', '#0f172a'];
+
+        // Build Color Swatches
+        colors.forEach(hex => {
+            const swatch = document.createElement('div');
+            swatch.className = 'color-swatch' + (hex === selectedColor ? ' selected' : '');
+            swatch.style.background = hex;
+            swatch.onclick = () => {
+                document.querySelectorAll('.color-swatch').forEach(s => s.classList.remove('selected'));
+                swatch.classList.add('selected');
+                selectedColor = hex;
+            };
+            colorPickerEl.appendChild(swatch);
+        });
+
+        // Build 10x10 Grid DOM
+        const pixelElements = {};
+        for (let y = 0; y < GRID_SIZE; y++) {
+            for (let x = 0; x < GRID_SIZE; x++) {
+                const pixel = document.createElement('div');
+                pixel.className = 'pixel';
+                const key = `${x}_${y}`;
+                pixelElements[key] = pixel;
+                
+                pixel.onclick = () => {
+                    activeCoords = { x, y };
+                    instaInput.value = '';
+                    modalEl.style.display = 'flex';
+                };
+                gridEl.appendChild(pixel);
+            }
+        }
+
+        // Save to Firebase Firestore
+        document.getElementById('save-btn').onclick = async () => {
+            if (!activeCoords) return;
+            const { x, y } = activeCoords;
+            const insta = instaInput.value.trim() || '@anonymous';
+            const docId = `sq_${x}__${y}`;
+
+            try {
+                await setDoc(doc(db, "squares", docId), {
+                    x, y, color: selectedColor, insta, updatedAt: new Date()
+                });
+                modalEl.style.display = 'none';
+            } catch (err) {
+                alert("Error saving square: " + err.message);
+            }
+        };
+
+        document.getElementById('cancel-btn').onclick = () => {
+            modalEl.style.display = 'none';
+        };
+
+        // Real-time listener so changes from anyone sync instantly
+        onSnapshot(collection(db, "squares"), (snapshot) => {
+            snapshot.forEach((docSnap) => {
+                const data = docSnap.data();
+                const key = `${data.x}_${data.y}`;
+                const pixel = pixelElements[key];
+                if (pixel) {
+                    pixel.style.background = data.color;
+                    pixel.title = `${data.insta}`;
+                }
+            });
+        });
+    </script>
+</body>
+</html>
