@@ -126,7 +126,7 @@
     </div>
   </div>
 
-  <!-- CREATOR CREDITS MODAL (Mooh_jojo_tam11) -->
+  <!-- CREATOR CREDITS MODAL -->
   <div id="creatorCreditModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="relative w-full max-w-xs sm:max-w-sm bg-zinc-900/95 border border-zinc-800 rounded-3xl p-5 text-center space-y-4">
       <button id="closeCreatorModalBtn" type="button" class="absolute top-3.5 right-3.5 w-8 h-8 rounded-xl bg-zinc-800 flex items-center justify-center text-zinc-400">✕</button>
@@ -218,6 +218,7 @@
     let hoveredCell = null;
     let activeStudioCell = null;
     let squaresData = {};
+    let renderRequested = false;
 
     let isDragging = false, dragMoved = false, dragStart = { x: 0, y: 0 }, cameraStart = { centerX: 0, centerY: 0 }, lastPinchDist = null;
     let holdTimer = null;
@@ -248,10 +249,24 @@
       });
       preloadSquareImages();
       updateStats();
-      renderWall();
+      scheduleRender();
     });
 
+    function scheduleRender() {
+      if (!renderRequested) {
+        renderRequested = true;
+        requestAnimationFrame(() => {
+          renderWall();
+          renderRequested = false;
+        });
+      }
+    }
+
+    let lastLockTime = 0;
     function lockSquareInFirestore(key, handle) {
+      const now = Date.now();
+      if (now - lastLockTime < 600) return; // Debounce Firestore writes to prevent lagging
+      lastLockTime = now;
       setDoc(doc(db, "squares", key), {
         handle: handle,
         imageData: drawCanvas.toDataURL('image/png'),
@@ -278,7 +293,7 @@
       for (const [key, item] of Object.entries(squaresData)) {
         if (!item.imgObj && item.imageData) {
           const img = new Image();
-          img.onload = () => renderWall();
+          img.onload = () => scheduleRender();
           img.src = item.imageData;
           item.imgObj = img;
         }
@@ -296,13 +311,13 @@
       wallCanvas.width = rect.width * dpr;
       wallCanvas.height = rect.height * dpr;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      renderWall();
+      scheduleRender();
     }
 
     function goToCoordinate(tx = 0, ty = 0, tz = 1) {
       camera.centerX = tx; camera.centerY = ty; camera.zoom = tz;
       hoveredCell = { x: tx, y: ty };
-      updateHud(); renderWall();
+      updateHud(); scheduleRender();
     }
 
     function updateHud() {
@@ -331,7 +346,7 @@
       const after = screenToWorldCellFloat(screenX, screenY);
       camera.centerX += before.wx - after.wx;
       camera.centerY += before.wy - after.wy;
-      updateHud(); renderWall();
+      updateHud(); scheduleRender();
     }
 
     function renderWall() {
@@ -463,7 +478,6 @@
       }
     });
 
-    // Teleport Go Button Toggle & Form Submit Logic
     const jumpToggleBtn = document.getElementById('jumpToggleBtn');
     const jumpForm = document.getElementById('jumpForm');
     jumpToggleBtn.onclick = () => {
@@ -511,12 +525,12 @@
         const cellPx = CELL_BASE_SIZE * camera.zoom;
         camera.centerX = cameraStart.centerX - dx / cellPx;
         camera.centerY = cameraStart.centerY + dy / cellPx;
-        updateHud(); renderWall();
+        updateHud(); scheduleRender();
         return;
       }
       if (!isDragging && e.target === wallCanvas) {
         hoveredCell = screenToGridCell(e.clientX, e.clientY);
-        updateHud(); renderWall();
+        updateHud(); scheduleRender();
       }
     });
 
@@ -570,7 +584,7 @@
           const cellPx = CELL_BASE_SIZE * camera.zoom;
           camera.centerX = cameraStart.centerX - dx / cellPx;
           camera.centerY = cameraStart.centerY + dy / cellPx;
-          updateHud(); renderWall();
+          updateHud(); scheduleRender();
         }
       } else if (e.touches.length === 2 && lastPinchDist) {
         cancelSecretHold();
