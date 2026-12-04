@@ -100,7 +100,7 @@
 
   <div id="toastContainer" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 flex flex-col items-center gap-2 pointer-events-none w-full max-w-md px-4"></div>
 
-  <!-- DELETE PIN MODAL (SECRET PIN, NO HINTS) -->
+  <!-- DELETE PIN MODAL -->
   <div id="deletePinModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="w-full max-w-xs sm:max-w-sm bg-zinc-900 border border-red-500/40 rounded-3xl shadow-2xl p-5 text-center space-y-4">
       <h3 class="text-base font-extrabold text-white">Delete Square <span id="deleteTargetCoords" class="text-red-400 font-mono">(0;0)</span>?</h3>
@@ -114,7 +114,7 @@
     </div>
   </div>
 
-  <!-- CREATOR CREDITS MODAL (LOCKED TO Mooh_jojo_tam11) -->
+  <!-- CREATOR CREDITS MODAL (Mooh_jojo_tam11) -->
   <div id="creatorCreditModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="relative w-full max-w-xs sm:max-w-sm bg-zinc-900/95 border border-zinc-800 rounded-3xl p-5 text-center space-y-4">
       <button id="closeCreatorModalBtn" type="button" class="absolute top-3.5 right-3.5 w-8 h-8 rounded-xl bg-zinc-800 flex items-center justify-center text-zinc-400">✕</button>
@@ -184,16 +184,16 @@
 
   <!-- FIREBASE & WALL LOGIC -->
   <script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
-    import { getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
+    import { getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 
     const firebaseConfig = {
-      apiKey: "AIzaSyANGybo63DvKdgBQukU...",
+      apiKey: "AIzaSyANGyqbo63DvKdgBQuKUIN4p9e7zcT9g6g",
       authDomain: "pixelgram-59d61.firebaseapp.com",
       projectId: "pixelgram-59d61",
-      storageBucket: "pixelgram-59d61.appspot.com",
+      storageBucket: "pixelgram-59d61.firebasestorage.app",
       messagingSenderId: "57731656185",
-      appId: "1:57731656185:web:08625583...",
+      appId: "1:57731656185:web:08625583f9b69f2c863528",
       measurementId: "G-S1PQGJ1JZ5"
     };
 
@@ -228,12 +228,12 @@
 
     function saveSquareToFirestore(key, handle, imageData) {
       setDoc(doc(db, "squares", key), { handle, imageData, timestamp: 'Just now' })
-        .catch(err => showToast('Error saving to database', 'error'));
+        .catch(err => showToast('Error saving: check Firestore rules', 'error'));
     }
 
     function deleteSquareFromFirestore(key) {
       deleteDoc(doc(db, "squares", key))
-        .catch(err => showToast('Error deleting square', 'error'));
+        .catch(err => showToast('Error deleting', 'error'));
     }
 
     function preloadSquareImages() {
@@ -352,7 +352,6 @@
       }
     }
 
-    // Completely SECRET 5-second hold to delete (No visible progress ring)
     function startSecretHoldDelete(cell) {
       const key = `${cell.x},${cell.y}`;
       if (!squaresData[key]) return;
@@ -385,7 +384,6 @@
       }
     });
 
-    // Wall Navigation & Gestures
     wallCanvas.addEventListener('wheel', (e) => {
       e.preventDefault();
       const rect = wallCanvas.getBoundingClientRect();
@@ -441,7 +439,6 @@
       }
     });
 
-    // Touch Support for Mobile
     wallCanvas.addEventListener('touchstart', (e) => {
       if (e.touches.length === 1) {
         isDragging = false; dragMoved = false;
@@ -501,7 +498,6 @@
       isDragging = false; dragMoved = false; lastPinchDist = null;
     });
 
-    // FIXED DRAWING STUDIO (Brush & Eraser Working Properly)
     const drawCanvas = document.getElementById('drawCanvas');
     const drawCtx = drawCanvas.getContext('2d');
     let currentColor = '#09090b', currentBrushSize = 4, isEraser = false, isDrawing = false, strokeHistory = [];
