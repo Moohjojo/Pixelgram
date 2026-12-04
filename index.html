@@ -37,13 +37,11 @@
       touch-action: none;
       user-select: none;
     }
-    /* Custom subtle dot background for the infinite viewport */
     .viewport-bg {
       background-color: #09090b;
       background-image: radial-gradient(#27272a 1px, transparent 1px);
       background-size: 24px 24px;
     }
-    /* Custom scrollbar for modals */
     ::-webkit-scrollbar {
       width: 6px;
       height: 6px;
@@ -66,15 +64,12 @@
 </head>
 <body class="relative h-screen w-screen overflow-hidden font-sans bg-zinc-950 text-zinc-100">
 
-  <!-- FULL-SCREEN INTERACTIVE INFINITE COORDINATE WALL (100vw x 100vh) -->
   <main id="viewport" class="relative w-full h-full overflow-hidden viewport-bg cursor-grab active:cursor-grabbing">
-    <!-- Main Canvas where the Cartesian (x; y) grid renders cleanly -->
     <canvas id="wallCanvas" class="block w-full h-full"></canvas>
 
     <!-- FLOATING TOP-LEFT APP ICON & ORIGIN PILL -->
     <div class="fixed top-3.5 left-3.5 z-30 flex items-center gap-2 bg-zinc-950/85 backdrop-blur-md border border-zinc-800/90 p-1.5 pr-3 rounded-2xl shadow-2xl">
       <button id="appCreatorIconBtn" type="button" title="About PIXELGRAM & Creator" class="group relative w-9 h-9 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700/80 flex items-center justify-center shadow-md active:scale-95 transition shrink-0">
-        <!-- Custom 4-Color PIXELGRAM App Grid Icon -->
         <svg class="w-5 h-5 transition-transform duration-200 group-hover:scale-110" viewBox="0 0 24 24" fill="none">
           <rect x="2.5" y="2.5" width="8.5" height="8.5" rx="2.5" fill="#ec4899"/>
           <rect x="13" y="2.5" width="8.5" height="8.5" rx="2.5" fill="#f59e0b"/>
@@ -105,7 +100,6 @@
       <button id="jumpToggleBtn" title="Jump to (x; y)" class="text-[11px] font-semibold text-zinc-400 hover:text-white px-1.5 py-0.5 rounded-lg hover:bg-zinc-800/80 transition">
         Go
       </button>
-      <!-- Inline Jump Popover -->
       <form id="jumpForm" class="hidden items-center gap-1 pl-1">
         <input id="jumpXInput" type="number" placeholder="x" class="w-12 px-1.5 py-0.5 text-xs font-mono bg-zinc-900 border border-zinc-700 rounded-md text-white text-center outline-none focus:border-pink-500" />
         <input id="jumpYInput" type="number" placeholder="y" class="w-12 px-1.5 py-0.5 text-xs font-mono bg-zinc-900 border border-zinc-700 rounded-md text-white text-center outline-none focus:border-pink-500" />
@@ -123,16 +117,16 @@
       </button>
     </div>
 
-    <!-- Subtle Helper Pill (Bottom Left) -->
+    <!-- Helper Pill (Bottom Left) -->
     <div class="pointer-events-none fixed bottom-4 left-4 z-20 hidden md:flex items-center gap-2 px-3 py-2 rounded-2xl bg-zinc-950/80 backdrop-blur-md border border-zinc-800/80 text-xs text-zinc-400">
       <span class="px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-200 font-mono text-[10px]">Scroll / Pinch</span> Zoom
       <span class="text-zinc-600">•</span>
       <span class="px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-200 font-mono text-[10px]">Drag</span> Pan
       <span class="text-zinc-600">•</span>
-      <span class="px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-200 font-mono text-[10px]">Click Empty Square</span> Draw & Tag @insta
+      <span class="px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-200 font-mono text-[10px]">Hold 5s on Square</span> Secret Delete PIN
     </div>
 
-    <!-- Floating Zoom & Origin Controls (Bottom Right) -->
+    <!-- Zoom & Origin Controls (Bottom Right) -->
     <div class="fixed bottom-4 right-4 z-20 flex items-center gap-1 bg-zinc-950/90 backdrop-blur-md p-1.5 rounded-2xl border border-zinc-800 shadow-2xl">
       <button id="zoomOutBtn" title="Zoom Out" class="w-9 h-9 flex items-center justify-center rounded-xl hover:bg-zinc-800 active:scale-95 text-zinc-200 transition">
         <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" d="M5 12h14"/></svg>
@@ -145,11 +139,26 @@
       </button>
     </div>
 
+    <!-- HOLD-TO-DELETE PROGRESS RING -->
+    <div id="holdProgressRing" class="hidden fixed z-50 pointer-events-none -translate-x-1/2 -translate-y-1/2 flex flex-col items-center">
+      <div class="relative w-16 h-16 flex items-center justify-center">
+        <svg class="w-full h-full -rotate-90" viewBox="0 0 36 36">
+          <path class="text-zinc-800" stroke-width="3.5" stroke="currentColor" fill="none" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
+          <path id="holdProgressCircle" class="text-red-500 transition-all duration-75" stroke-dasharray="100, 100" stroke-width="3.5" stroke-linecap="round" stroke="currentColor" fill="none" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
+        </svg>
+        <div class="absolute inset-0 flex items-center justify-center text-[11px] font-mono font-bold text-red-400">
+          🗑️ 5s
+        </div>
+      </div>
+      <span class="mt-1 px-2 py-0.5 rounded-md bg-zinc-950/90 border border-red-500/40 text-[10px] font-bold text-red-300 shadow-xl">
+        Hold to Delete
+      </span>
+    </div>
+
     <!-- HOVER / TAP CREATOR POPOVER CARD -->
     <div id="inspectorCard" class="hidden fixed z-30 w-64 bg-zinc-900/95 backdrop-blur-xl border border-zinc-700/80 rounded-2xl p-3.5 shadow-2xl transition-opacity duration-150">
       <div class="flex items-start justify-between gap-2 mb-2.5">
         <div class="flex items-center gap-2.5 min-w-0">
-          <!-- Mini Artwork Thumbnail -->
           <div class="w-12 h-12 rounded-xl bg-white border border-zinc-700 overflow-hidden shrink-0 shadow-inner">
             <img id="inspectorThumb" src="" alt="Square preview" class="w-full h-full object-contain" />
           </div>
@@ -182,17 +191,38 @@
   <!-- TOAST NOTIFICATION BANNER -->
   <div id="toastContainer" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 flex flex-col items-center gap-2 pointer-events-none w-full max-w-md px-4"></div>
 
-  <!-- ===================================================================== -->
-  <!-- APP ICON / CREATOR CREDITS MODAL                                      -->
-  <!-- ===================================================================== -->
+  <!-- SECRET DELETE PIN CODE MODAL -->
+  <div id="deletePinModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-xs sm:max-w-sm bg-zinc-900 border border-red-500/40 rounded-3xl shadow-2xl p-5 text-center space-y-4">
+      <div class="mx-auto w-12 h-12 rounded-2xl bg-red-500/15 border border-red-500/30 flex items-center justify-center text-red-400">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+      </div>
+      <div>
+        <h3 class="text-base font-extrabold text-white">Delete Square <span id="deleteTargetCoords" class="text-red-400 font-mono">(0;0)</span>?</h3>
+        <p class="text-xs text-zinc-400 mt-1">Enter the secret admin PIN code to confirm deletion.</p>
+      </div>
+
+      <form id="deletePinForm" class="space-y-3">
+        <input id="deletePinInput" type="password" placeholder="Enter PIN code" autocomplete="off" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 focus:border-red-500 outline-none text-center text-white tracking-widest font-mono text-sm" />
+        <div class="flex items-center gap-2">
+          <button type="button" id="cancelDeleteBtn" class="flex-1 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-xs font-semibold text-zinc-300 transition">
+            Cancel
+          </button>
+          <button type="submit" class="flex-1 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-xs font-bold text-white shadow-lg shadow-red-600/20 transition">
+            Delete
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- CREATOR CREDITS MODAL (LOCKED TO Mooh_jojo_tam11) -->
   <div id="creatorCreditModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="relative w-full max-w-xs sm:max-w-sm bg-zinc-900/95 border border-zinc-800 rounded-3xl shadow-2xl overflow-hidden p-5 text-center space-y-4">
-      <!-- Close Button -->
       <button id="closeCreatorModalBtn" type="button" class="absolute top-3.5 right-3.5 w-8 h-8 rounded-xl bg-zinc-800/80 hover:bg-zinc-700 flex items-center justify-center text-zinc-400 hover:text-white transition">
         <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" d="M6 18L18 6M6 6l12 12"/></svg>
       </button>
 
-      <!-- Large 4-Color App Logo -->
       <div class="mx-auto w-16 h-16 rounded-2xl bg-zinc-950 border border-zinc-800 flex items-center justify-center shadow-xl shadow-pink-500/10">
         <svg class="w-10 h-10" viewBox="0 0 24 24" fill="none">
           <rect x="2.5" y="2.5" width="8.5" height="8.5" rx="2.5" fill="#ec4899"/>
@@ -208,52 +238,22 @@
         <p class="text-xs text-zinc-400 mt-1">Created by</p>
       </div>
 
-      <!-- Creator Instagram Display Card -->
-      <div id="creatorDisplayBox" class="p-3.5 rounded-2xl bg-zinc-950/90 border border-zinc-800 space-y-3">
-        <a id="creatorInstaBadgeLink" href="https://instagram.com/pixelgram.creator" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-fuchsia-600 via-pink-600 to-amber-500 hover:from-fuchsia-500 hover:to-amber-400 text-white font-bold text-sm shadow-lg shadow-pink-500/20 transition w-full">
+      <div class="p-3.5 rounded-2xl bg-zinc-950/90 border border-zinc-800 space-y-3">
+        <a id="creatorInstaBadgeLink" href="https://instagram.com/Mooh_jojo_tam11" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-fuchsia-600 via-pink-600 to-amber-500 hover:from-fuchsia-500 hover:to-amber-400 text-white font-bold text-sm shadow-lg shadow-pink-500/20 transition w-full">
           <svg class="w-4 h-4 shrink-0" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4zm6.406-11.845c-.796 0-1.441.645-1.441 1.44s.645 1.44 1.441 1.44c.795 0 1.439-.645 1.439-1.44s-.644-1.44-1.439-1.44z"/></svg>
-          <span id="creatorInstaHandleText">@pixelgram.creator</span>
+          <span>@Mooh_jojo_tam11</span>
         </a>
-
-        <div class="flex items-center gap-2">
-          <button id="copyCreatorInstaBtn" type="button" class="flex-1 py-2 px-3 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-xs font-semibold text-zinc-200 flex items-center justify-center gap-1.5 transition">
-            <svg class="w-3.5 h-3.5 text-zinc-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>
-            <span>Copy Link</span>
-          </button>
-          <button id="editCreatorInstaToggleBtn" type="button" class="py-2 px-3 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-xs font-semibold text-pink-400 hover:text-pink-300 transition">
-            Edit my @insta
-          </button>
-        </div>
+        <button id="copyCreatorInstaBtn" type="button" class="w-full py-2 px-3 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-xs font-semibold text-zinc-200 flex items-center justify-center gap-1.5 transition">
+          <svg class="w-3.5 h-3.5 text-zinc-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>
+          <span>Copy Creator Link</span>
+        </button>
       </div>
-
-      <!-- Inline Edit Creator Handle Form -->
-      <form id="creatorEditForm" class="hidden p-3.5 rounded-2xl bg-zinc-950/90 border border-pink-500/40 space-y-2.5 text-left">
-        <label for="creatorInstaEditInput" class="block text-[11px] font-semibold text-zinc-300">
-          Set Your Creator Instagram Handle
-        </label>
-        <div class="relative flex items-center">
-          <span class="absolute left-3 text-zinc-400 font-mono text-sm font-bold">@</span>
-          <input id="creatorInstaEditInput" type="text" maxlength="30" placeholder="your.insta" class="w-full pl-7 pr-3 py-2 rounded-xl bg-zinc-900 border border-zinc-700 focus:border-pink-500 outline-none text-xs text-white font-medium" />
-        </div>
-        <div class="flex items-center gap-2 pt-0.5">
-          <button type="button" id="cancelCreatorEditBtn" class="flex-1 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-xs font-semibold text-zinc-300 transition">
-            Cancel
-          </button>
-          <button type="submit" class="flex-1 py-1.5 rounded-xl bg-pink-600 hover:bg-pink-500 text-xs font-bold text-white transition">
-            Save @insta
-          </button>
-        </div>
-      </form>
     </div>
   </div>
 
-  <!-- ===================================================================== -->
-  <!-- SQUARE DRAWING STUDIO MODAL                                           -->
-  <!-- ===================================================================== -->
+  <!-- SQUARE DRAWING STUDIO MODAL -->
   <div id="studioModal" class="hidden fixed inset-0 z-40 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
     <div class="relative w-full max-w-md bg-zinc-900 border border-zinc-800 rounded-3xl shadow-2xl overflow-hidden my-auto">
-      
-      <!-- Studio Header -->
       <div class="flex items-center justify-between px-5 py-3.5 border-b border-zinc-800 bg-zinc-950/60">
         <div>
           <div class="flex items-center gap-2">
@@ -267,14 +267,9 @@
         </button>
       </div>
 
-      <!-- Studio Body -->
       <div class="p-4 sm:p-5 space-y-4">
-        
-        <!-- Drawing Canvas Wrapper -->
         <div class="relative mx-auto w-[250px] h-[250px] sm:w-[270px] sm:h-[270px] rounded-2xl bg-white p-1.5 shadow-inner ring-2 ring-zinc-700">
           <canvas id="drawCanvas" width="300" height="300" class="w-full h-full rounded-xl cursor-crosshair touch-none bg-white"></canvas>
-          
-          <!-- AI Moderation Scanning Overlay -->
           <div id="aiScanOverlay" class="hidden absolute inset-0 rounded-2xl bg-zinc-950/90 backdrop-blur-md flex flex-col items-center justify-center p-4 text-center z-10 overflow-hidden">
             <div class="absolute inset-x-0 h-16 bg-gradient-to-b from-transparent via-emerald-400/25 to-transparent animate-scanline pointer-events-none"></div>
             <div class="w-11 h-11 rounded-2xl bg-emerald-500/15 border border-emerald-500/40 flex items-center justify-center mb-3">
@@ -288,9 +283,7 @@
           </div>
         </div>
 
-        <!-- Brush Controls Row: Size + Tools -->
         <div class="flex items-center justify-between gap-2 bg-zinc-950/70 p-2.5 rounded-2xl border border-zinc-800/80">
-          <!-- Brush Sizes -->
           <div class="flex items-center gap-1.5">
             <button data-size="4" class="brush-size-btn w-8 h-8 rounded-xl flex items-center justify-center bg-zinc-800 text-white ring-1 ring-pink-500" title="Fine Brush">
               <span class="w-1.5 h-1.5 rounded-full bg-current"></span>
@@ -305,7 +298,6 @@
 
           <div class="h-5 w-px bg-zinc-800"></div>
 
-          <!-- Eraser, Undo, Clear -->
           <div class="flex items-center gap-1.5">
             <button id="eraserBtn" class="px-2.5 h-8 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-zinc-300 text-xs font-medium flex items-center gap-1 border border-zinc-800 transition" title="Eraser">
               <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 20H8.5l-4.29-4.29a1 1 0 010-1.42l10-10a1 1 0 011.42 0l5 5a1 1 0 010 1.42L13 18"/></svg>
@@ -320,12 +312,8 @@
           </div>
         </div>
 
-        <!-- Color Palette -->
-        <div id="colorPalette" class="grid grid-cols-7 gap-2">
-          <!-- Populated dynamically by JS + custom color input -->
-        </div>
+        <div id="colorPalette" class="grid grid-cols-7 gap-2"></div>
 
-        <!-- Instagram Handle Input -->
         <div>
           <label for="instaInput" class="block text-xs font-semibold text-zinc-300 mb-1.5">
             Your Instagram Handle <span class="text-pink-400">*</span>
@@ -343,7 +331,6 @@
           </div>
         </div>
 
-        <!-- AI Filter Simulation Banner & Publish Buttons -->
         <div class="pt-1 space-y-2.5">
           <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-emerald-950/30 border border-emerald-800/40 text-[11px] text-emerald-300">
             <div class="flex items-center gap-1.5">
@@ -365,9 +352,7 @@
     </div>
   </div>
 
-  <!-- ===================================================================== -->
-  <!-- "HOW TO GO LIVE" ARCHITECTURE MODAL                                   -->
-  <!-- ===================================================================== -->
+  <!-- "HOW TO GO LIVE" ARCHITECTURE MODAL -->
   <div id="liveGuideModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
     <div class="w-full max-w-lg bg-zinc-900 border border-zinc-800 rounded-3xl shadow-2xl overflow-hidden my-auto">
       <div class="flex items-center justify-between px-5 py-4 border-b border-zinc-800 bg-zinc-950/60">
@@ -381,7 +366,7 @@
       </div>
       <div class="p-5 space-y-4 text-xs sm:text-sm text-zinc-300 leading-relaxed max-h-[75vh] overflow-y-auto">
         <p class="text-zinc-400">
-          Right now, this prototype runs locally in your browser (<code class="text-pink-400">localStorage</code>) with a simulated AI filter. To let thousands of real visitors draw together simultaneously:
+          Right now, this prototype runs locally in your browser (<code class="text-pink-400">localStorage</code>) with auto-sync across tabs. To connect a live database for thousands of global visitors:
         </p>
 
         <div class="p-3.5 rounded-2xl bg-zinc-950 border border-zinc-800 space-y-1.5">
@@ -390,35 +375,7 @@
             Real-Time Wall Database (Supabase or Firebase)
           </h3>
           <p class="text-xs text-zinc-400">
-            Create a <code class="text-zinc-200">squares</code> table with columns: <code class="text-zinc-200">id (x_y)</code>, <code class="text-zinc-200">image_url</code>, <code class="text-zinc-200">instagram</code>, and <code class="text-zinc-200">created_at</code>. Subscribe to real-time updates so new drawings pop up live without refreshing.
-          </p>
-        </div>
-
-        <div class="p-3.5 rounded-2xl bg-zinc-950 border border-zinc-800 space-y-1.5">
-          <h3 class="font-bold text-white flex items-center gap-2">
-            <span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400 font-mono text-xs">2</span>
-            Real AI +18 Auto-Moderation Edge Function
-          </h3>
-          <p class="text-xs text-zinc-400">
-            Before saving the PNG image to your database, send the base64 image from a serverless function to:
-          </p>
-          <ul class="list-disc list-inside text-xs text-zinc-400 space-y-1 pt-1">
-            <li><strong class="text-zinc-200">OpenAI Omni-Moderation API</strong> (supports image inputs to flag sexual/NSFW drawings)</li>
-            <li><strong class="text-zinc-200">Google Cloud Vision SafeSearch</strong> (<code class="text-zinc-300">adult</code> & <code class="text-zinc-300">racy</code> likelihood scores)</li>
-            <li><strong class="text-zinc-200">Sightengine API</strong> (built specifically for user-generated image moderation)</li>
-          </ul>
-          <p class="text-xs text-emerald-400 pt-1">
-            If flagged as unsafe, the server rejects the upload and deletes the temporary image immediately.
-          </p>
-        </div>
-
-        <div class="p-3.5 rounded-2xl bg-zinc-950 border border-zinc-800 space-y-1.5">
-          <h3 class="font-bold text-white flex items-center gap-2">
-            <span class="px-2 py-0.5 rounded bg-pink-500/20 text-pink-400 font-mono text-xs">3</span>
-            Free Hosting on Vercel or Netlify
-          </h3>
-          <p class="text-xs text-zinc-400">
-            Deploy this single HTML file to Vercel or Netlify in 30 seconds and put the custom link right in your Instagram bio!
+            Create a <code class="text-zinc-200">squares</code> table with columns: <code class="text-zinc-200">id (x_y)</code>, <code class="text-zinc-200">image_url</code>, <code class="text-zinc-200">instagram</code>, and <code class="text-zinc-200">created_at</code>.
           </p>
         </div>
 
@@ -434,40 +391,36 @@
     </div>
   </div>
 
-  <!-- ===================================================================== -->
-  <!-- APPLICATION LOGIC                                                     -->
-  <!-- ===================================================================== -->
+  <!-- APPLICATION LOGIC -->
   <script>
     (() => {
-      // -------------------------------------------------------------------
-      // 1. CONFIGURATION & CARTESIAN STATE CENTERED AT (x; y) = (0; 0)
-      // -------------------------------------------------------------------
-      const CELL_BASE_SIZE = 72;      // Pixel size of each square at 1.0x zoom
-      const STORAGE_KEY = 'pixelgram_blank_wall_v3';
+      const CELL_BASE_SIZE = 72;
+      const STORAGE_KEY = 'pixelgram_blank_wall_v4';
 
-      // Camera tracks the world point currently at the exact center of the screen!
-      // At startup, (0; 0) is dead-center in the viewport.
       const camera = {
-        centerX: 0,     // World X coordinate (in grid cell units) at screen center
-        centerY: 0,     // World Y coordinate (in grid cell units) at screen center
+        centerX: 0,
+        centerY: 0,
         zoom: 1,
         minZoom: 0.3,
         maxZoom: 4.5
       };
 
-      // Interaction state
-      let hoveredCell = null;          // { x, y }
-      let activeStudioCell = null;     // { x, y }
-      let squaresData = {};            // key: "x,y" -> { handle, imageData, timestamp, imgObj }
+      let hoveredCell = null;
+      let activeStudioCell = null;
+      let squaresData = {};
 
-      // Pointer / Touch gesture state
       let isDragging = false;
       let dragMoved = false;
       let dragStart = { x: 0, y: 0 };
       let cameraStart = { centerX: 0, centerY: 0 };
       let lastPinchDist = null;
 
-      // DOM Elements
+      // Hold-to-delete state
+      let holdInterval = null;
+      let holdTargetCell = null;
+      const HOLD_DURATION_MS = 5000;
+      let holdStartTime = 0;
+
       const viewport = document.getElementById('viewport');
       const wallCanvas = document.getElementById('wallCanvas');
       const ctx = wallCanvas.getContext('2d');
@@ -484,7 +437,6 @@
       const zoomInBtn = document.getElementById('zoomInBtn');
       const zoomOutBtn = document.getElementById('zoomOutBtn');
 
-      // Inspector Popover Elements
       const inspectorCard = document.getElementById('inspectorCard');
       const inspectorThumb = document.getElementById('inspectorThumb');
       const inspectorCoords = document.getElementById('inspectorCoords');
@@ -494,7 +446,6 @@
       const inspectorVisitBtn = document.getElementById('inspectorVisitBtn');
       const closeInspectorBtn = document.getElementById('closeInspectorBtn');
 
-      // Studio Modal Elements
       const studioModal = document.getElementById('studioModal');
       const studioSquareBadge = document.getElementById('studioSquareBadge');
       const closeStudioBtn = document.getElementById('closeStudioBtn');
@@ -506,116 +457,41 @@
       const aiScanOverlay = document.getElementById('aiScanOverlay');
       const aiScanStatusText = document.getElementById('aiScanStatusText');
 
-      // Guide Modal Elements
+      const deletePinModal = document.getElementById('deletePinModal');
+      const deleteTargetCoords = document.getElementById('deleteTargetCoords');
+      const deletePinForm = document.getElementById('deletePinForm');
+      const deletePinInput = document.getElementById('deletePinInput');
+      const cancelDeleteBtn = document.getElementById('cancelDeleteBtn');
+      const holdProgressRing = document.getElementById('holdProgressRing');
+      const holdProgressCircle = document.getElementById('holdProgressCircle');
+
+      let pendingDeleteKey = null;
+
       const goLiveBtn = document.getElementById('goLiveBtn');
       const liveGuideModal = document.getElementById('liveGuideModal');
       const closeLiveGuideBtn = document.getElementById('closeLiveGuideBtn');
       const doneLiveGuideBtn = document.getElementById('doneLiveGuideBtn');
       const resetWallDemoBtn = document.getElementById('resetWallDemoBtn');
 
-      // App Icon / Creator Credit Modal Elements
-      const CREATOR_INSTA_KEY = 'pixelgram_creator_insta_v1';
       const appCreatorIconBtn = document.getElementById('appCreatorIconBtn');
       const creatorCreditModal = document.getElementById('creatorCreditModal');
       const closeCreatorModalBtn = document.getElementById('closeCreatorModalBtn');
-      const creatorDisplayBox = document.getElementById('creatorDisplayBox');
-      const creatorInstaBadgeLink = document.getElementById('creatorInstaBadgeLink');
-      const creatorInstaHandleText = document.getElementById('creatorInstaHandleText');
       const copyCreatorInstaBtn = document.getElementById('copyCreatorInstaBtn');
-      const editCreatorInstaToggleBtn = document.getElementById('editCreatorInstaToggleBtn');
-      const creatorEditForm = document.getElementById('creatorEditForm');
-      const creatorInstaEditInput = document.getElementById('creatorInstaEditInput');
-      const cancelCreatorEditBtn = document.getElementById('cancelCreatorEditBtn');
 
-      let creatorHandle = 'pixelgram.creator';
-      try {
-        const savedCreator = localStorage.getItem(CREATOR_INSTA_KEY);
-        if (savedCreator) creatorHandle = savedCreator;
-      } catch (e) {}
-
-      function syncCreatorCreditUI() {
-        const clean = creatorHandle.replace(/^@+/, '') || 'pixelgram.creator';
-        creatorInstaHandleText.textContent = `@${clean}`;
-        creatorInstaBadgeLink.href = `https://instagram.com/${encodeURIComponent(clean)}`;
-        creatorInstaEditInput.value = clean;
-      }
-      syncCreatorCreditUI();
-
-      appCreatorIconBtn.addEventListener('click', () => {
-        creatorEditForm.classList.add('hidden');
-        creatorDisplayBox.classList.remove('hidden');
-        creatorCreditModal.classList.remove('hidden');
-      });
-
-      closeCreatorModalBtn.addEventListener('click', () => {
-        creatorCreditModal.classList.add('hidden');
-      });
-
-      creatorCreditModal.addEventListener('click', (e) => {
-        if (e.target === creatorCreditModal) {
-          creatorCreditModal.classList.add('hidden');
-        }
-      });
-
-      editCreatorInstaToggleBtn.addEventListener('click', () => {
-        creatorDisplayBox.classList.add('hidden');
-        creatorEditForm.classList.remove('hidden');
-        creatorInstaEditInput.focus();
-        creatorInstaEditInput.select();
-      });
-
-      cancelCreatorEditBtn.addEventListener('click', () => {
-        creatorEditForm.classList.add('hidden');
-        creatorDisplayBox.classList.remove('hidden');
-      });
-
-      creatorEditForm.addEventListener('submit', (e) => {
-        e.preventDefault();
-        const nextHandle = creatorInstaEditInput.value.trim().replace(/^@+/, '').replace(/\s+/g, '');
-        if (!nextHandle) {
-          showToast('Enter a valid Instagram username.', 'error');
-          return;
-        }
-        creatorHandle = nextHandle;
-        try {
-          localStorage.setItem(CREATOR_INSTA_KEY, creatorHandle);
-        } catch (err) {}
-        syncCreatorCreditUI();
-        creatorEditForm.classList.add('hidden');
-        creatorDisplayBox.classList.remove('hidden');
-        showToast(`Creator badge updated to @${creatorHandle}`, 'success');
-      });
-
+      appCreatorIconBtn.addEventListener('click', () => creatorCreditModal.classList.remove('hidden'));
+      closeCreatorModalBtn.addEventListener('click', () => creatorCreditModal.classList.add('hidden'));
+      creatorCreditModal.addEventListener('click', (e) => { if (e.target === creatorCreditModal) creatorCreditModal.classList.add('hidden'); });
       copyCreatorInstaBtn.addEventListener('click', () => {
-        const url = `https://instagram.com/${encodeURIComponent(creatorHandle)}`;
-        const tempInput = document.createElement('input');
-        tempInput.value = url;
-        document.body.appendChild(tempInput);
-        tempInput.select();
-        document.execCommand('copy');
-        document.body.removeChild(tempInput);
-        showToast(`Copied ${url}`, 'success');
+        navigator.clipboard?.writeText('https://instagram.com/Mooh_jojo_tam11');
+        showToast('Copied creator link!', 'success');
       });
-
-      // -------------------------------------------------------------------
-      // 2. WALL STORAGE (Starts completely blank so (0; 0) is yours!)
-      // -------------------------------------------------------------------
-      function seedInitialWall() {
-        squaresData = {};
-        saveToStorage();
-      }
 
       function loadFromStorage() {
         try {
           const raw = localStorage.getItem(STORAGE_KEY);
-          if (raw) {
-            squaresData = JSON.parse(raw);
-          } else {
-            seedInitialWall();
-          }
-        } catch (e) {
-          seedInitialWall();
-        }
+          if (raw) squaresData = JSON.parse(raw);
+          else squaresData = {};
+        } catch (e) { squaresData = {}; }
         preloadSquareImages();
         updateStats();
       }
@@ -624,18 +500,20 @@
         try {
           const serializable = {};
           for (const [k, v] of Object.entries(squaresData)) {
-            serializable[k] = {
-              handle: v.handle,
-              imageData: v.imageData,
-              timestamp: v.timestamp
-            };
+            serializable[k] = { handle: v.handle, imageData: v.imageData, timestamp: v.timestamp };
           }
           localStorage.setItem(STORAGE_KEY, JSON.stringify(serializable));
-        } catch (e) {
-          showToast('Browser storage full — drawing kept in active session.', 'warning');
-        }
+        } catch (e) {}
         updateStats();
       }
+
+      // Listen to storage events so changes sync instantly across tabs/refreshes
+      window.addEventListener('storage', (e) => {
+        if (e.key === STORAGE_KEY) {
+          loadFromStorage();
+          renderWall();
+        }
+      });
 
       function preloadSquareImages() {
         for (const [key, item] of Object.entries(squaresData)) {
@@ -652,9 +530,6 @@
         claimedCountEl.textContent = Object.keys(squaresData).length;
       }
 
-      // -------------------------------------------------------------------
-      // 3. INFINITE CARTESIAN PANNING & ZOOMING ENGINE (0; 0 AT CENTER)
-      // -------------------------------------------------------------------
       function resizeWallCanvas() {
         const rect = viewport.getBoundingClientRect();
         const dpr = window.devicePixelRatio || 1;
@@ -664,7 +539,6 @@
         renderWall();
       }
 
-      // Snap view directly to (x; y) = (0; 0) at 100% zoom
       function goToCoordinate(targetX = 0, targetY = 0, targetZoom = 1) {
         camera.centerX = targetX;
         camera.centerY = targetY;
@@ -676,57 +550,39 @@
       }
 
       function updateHud() {
-        const activeCell = hoveredCell || {
-          x: Math.round(camera.centerX),
-          y: Math.round(camera.centerY)
-        };
+        const activeCell = hoveredCell || { x: Math.round(camera.centerX), y: Math.round(camera.centerY) };
         liveCoordsLabel.textContent = `(${activeCell.x}; ${activeCell.y})`;
         resetZoomBtn.textContent = `${Math.round(camera.zoom * 100)}%`;
       }
 
-      // Convert screen pixel position to world cell coordinates (x; y)
-      // Note: +X is right, +Y is UP (standard Cartesian coordinates)
       function screenToWorldCellFloat(screenX, screenY) {
         const rect = wallCanvas.getBoundingClientRect();
         const cellPx = CELL_BASE_SIZE * camera.zoom;
         const offsetX = (screenX - rect.width / 2) / cellPx;
         const offsetY = (rect.height / 2 - screenY) / cellPx;
-        return {
-          wx: camera.centerX + offsetX,
-          wy: camera.centerY + offsetY
-        };
+        return { wx: camera.centerX + offsetX, wy: camera.centerY + offsetY };
       }
 
       function screenToGridCell(clientX, clientY) {
         const rect = wallCanvas.getBoundingClientRect();
         const { wx, wy } = screenToWorldCellFloat(clientX - rect.left, clientY - rect.top);
-        // Cell (0; 0) spans [-0.5, +0.5] so (0; 0) sits squarely at the center of the viewport!
-        return {
-          x: Math.floor(wx + 0.5),
-          y: Math.floor(wy + 0.5)
-        };
+        return { x: Math.floor(wx + 0.5), y: Math.floor(wy + 0.5) };
       }
 
       function zoomAtPoint(factor, screenX, screenY) {
         const prevZoom = camera.zoom;
         const nextZoom = Math.min(camera.maxZoom, Math.max(camera.minZoom, prevZoom * factor));
         if (nextZoom === prevZoom) return;
-
         const before = screenToWorldCellFloat(screenX, screenY);
         camera.zoom = nextZoom;
         const after = screenToWorldCellFloat(screenX, screenY);
-
         camera.centerX += before.wx - after.wx;
         camera.centerY += before.wy - after.wy;
-
         updateHud();
         hideInspector();
         renderWall();
       }
 
-      // -------------------------------------------------------------------
-      // 4. INFINITE CARTESIAN WALL RENDERER
-      // -------------------------------------------------------------------
       function renderWall() {
         const rect = wallCanvas.getBoundingClientRect();
         const w = rect.width;
@@ -734,24 +590,19 @@
         ctx.clearRect(0, 0, w, h);
 
         const cellPx = CELL_BASE_SIZE * camera.zoom;
-
-        // Helper: top-left screen pixel of grid square (gx, gy)
         const cellToScreenX = (gx) => w / 2 + (gx - 0.5 - camera.centerX) * cellPx;
         const cellToScreenY = (gy) => h / 2 - (gy + 0.5 - camera.centerY) * cellPx;
 
-        // Visible cell index range
         const minCol = Math.floor(camera.centerX - w / (2 * cellPx) - 1);
         const maxCol = Math.ceil(camera.centerX + w / (2 * cellPx) + 1);
         const minRow = Math.floor(camera.centerY - h / (2 * cellPx) - 1);
         const maxRow = Math.ceil(camera.centerY + h / (2 * cellPx) + 1);
 
-        // 1. Subtle Origin (0; 0) Highlight Tint
         const originSx = cellToScreenX(0);
         const originSy = cellToScreenY(0);
         ctx.fillStyle = 'rgba(236, 72, 153, 0.06)';
         ctx.fillRect(originSx, originSy, cellPx, cellPx);
 
-        // 2. Draw Visible Claimed Squares
         for (let gx = minCol; gx <= maxCol; gx++) {
           for (let gy = minRow; gy <= maxRow; gy++) {
             const key = `${gx},${gy}`;
@@ -761,7 +612,6 @@
             const sx = cellToScreenX(gx);
             const sy = cellToScreenY(gy);
 
-            // White canvas tile
             ctx.fillStyle = '#ffffff';
             ctx.fillRect(sx, sy, cellPx, cellPx);
 
@@ -769,7 +619,6 @@
               ctx.drawImage(item.imgObj, sx, sy, cellPx, cellPx);
             }
 
-            // When zoomed in (>= 1.5x), render @instagram handle bar on the square
             if (camera.zoom >= 1.5) {
               const barH = Math.max(15, 14 * camera.zoom * 0.7);
               ctx.fillStyle = 'rgba(9, 9, 11, 0.82)';
@@ -784,36 +633,23 @@
           }
         }
 
-        // 3. Infinite Grid Lines
         ctx.strokeStyle = camera.zoom < 0.55 ? 'rgba(63, 63, 70, 0.35)' : 'rgba(63, 63, 70, 0.65)';
         ctx.lineWidth = 1;
         ctx.beginPath();
         for (let gx = minCol; gx <= maxCol + 1; gx++) {
           const sx = Math.round(cellToScreenX(gx)) + 0.5;
-          ctx.moveTo(sx, 0);
-          ctx.lineTo(sx, h);
+          ctx.moveTo(sx, 0); ctx.lineTo(sx, h);
         }
         for (let gy = minRow; gy <= maxRow + 1; gy++) {
           const sy = Math.round(cellToScreenY(gy)) + 0.5;
-          ctx.moveTo(0, sy);
-          ctx.lineTo(w, sy);
+          ctx.moveTo(0, sy); ctx.lineTo(w, sy);
         }
         ctx.stroke();
 
-        // 4. Subtle Origin (0; 0) Accent Border & Coordinate Label
         ctx.strokeStyle = 'rgba(236, 72, 153, 0.55)';
         ctx.lineWidth = 1.5;
         ctx.strokeRect(originSx + 0.5, originSy + 0.5, cellPx - 1, cellPx - 1);
 
-        if (camera.zoom >= 0.75 && !squaresData['0,0']) {
-          ctx.fillStyle = 'rgba(244, 114, 182, 0.7)';
-          ctx.font = '600 10px "JetBrains Mono", monospace';
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.fillText('(0; 0)', originSx + cellPx / 2, originSy + cellPx / 2);
-        }
-
-        // 5. Hovered / Active Cell Highlight
         if (hoveredCell) {
           const hx = cellToScreenX(hoveredCell.x);
           const hy = cellToScreenY(hoveredCell.y);
@@ -835,33 +671,96 @@
         }
       }
 
-      // -------------------------------------------------------------------
-      // 5. POINTER & TOUCH EVENTS (Pan, Pinch-Zoom, Hover & Tap)
-      // -------------------------------------------------------------------
+      // Hold to delete (5s)
+      function startHoldDelete(cell, clientX, clientY) {
+        const key = `${cell.x},${cell.y}`;
+        if (!squaresData[key]) return;
+        holdTargetCell = cell;
+        holdStartTime = Date.now();
+        holdProgressRing.style.left = `${clientX}px`;
+        holdProgressRing.style.top = `${clientY}px`;
+        holdProgressRing.classList.remove('hidden');
+        holdProgressCircle.style.strokeDasharray = '0, 100';
+
+        let elapsed = 0;
+        holdInterval = setInterval(() => {
+          elapsed = Date.now() - holdStartTime;
+          const pct = Math.min(100, (elapsed / HOLD_DURATION_MS) * 100);
+          holdProgressCircle.style.strokeDasharray = `${pct}, 100`;
+
+          if (elapsed >= HOLD_DURATION_MS) {
+            cancelHoldDelete();
+            openDeletePinModal(key, cell);
+          }
+        }, 50);
+      }
+
+      function cancelHoldDelete() {
+        if (holdInterval) clearInterval(holdInterval);
+        holdInterval = null;
+        holdTargetCell = null;
+        holdProgressRing.classList.add('hidden');
+      }
+
+      function openDeletePinModal(key, cell) {
+        pendingDeleteKey = key;
+        deleteTargetCoords.textContent = `(${cell.x}; ${cell.y})`;
+        deletePinInput.value = '';
+        deletePinModal.classList.remove('hidden');
+        deletePinInput.focus();
+      }
+
+      cancelDeleteBtn.addEventListener('click', () => {
+        deletePinModal.classList.add('hidden');
+        pendingDeleteKey = null;
+      });
+
+      deletePinForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const code = deletePinInput.value.trim();
+        if (code === 'mido2010') {
+          if (pendingDeleteKey && squaresData[pendingDeleteKey]) {
+            delete squaresData[pendingDeleteKey];
+            saveToStorage();
+            renderWall();
+            showToast('Square successfully deleted!', 'success');
+          }
+          deletePinModal.classList.add('hidden');
+          pendingDeleteKey = null;
+        } else {
+          showToast('Incorrect PIN code!', 'error');
+          deletePinInput.value = '';
+          deletePinInput.focus();
+        }
+      });
+
       wallCanvas.addEventListener('wheel', (e) => {
         e.preventDefault();
         const rect = wallCanvas.getBoundingClientRect();
-        const factor = e.deltaY < 0 ? 1.14 : 0.88;
-        zoomAtPoint(factor, e.clientX - rect.left, e.clientY - rect.top);
+        zoomAtPoint(e.deltaY < 0 ? 1.14 : 0.88, e.clientX - rect.left, e.clientY - rect.top);
       }, { passive: false });
 
       wallCanvas.addEventListener('mousedown', (e) => {
-        if (e.button !== 0 && e.button !== 1 && e.button !== 2) return;
-        isDragging = true;
+        if (e.button !== 0) return;
+        isDragging = false;
         dragMoved = false;
         dragStart = { x: e.clientX, y: e.clientY };
         cameraStart = { centerX: camera.centerX, centerY: camera.centerY };
         viewport.classList.add('cursor-grabbing');
+        const cell = screenToGridCell(e.clientX, e.clientY);
+        startHoldDelete(cell, e.clientX, e.clientY);
       });
 
       window.addEventListener('mousemove', (e) => {
-        if (isDragging) {
-          const dx = e.clientX - dragStart.x;
-          const dy = e.clientY - dragStart.y;
-          if (Math.hypot(dx, dy) > 4) {
-            dragMoved = true;
-            hideInspector();
-          }
+        const dx = e.clientX - dragStart.x;
+        const dy = e.clientY - dragStart.y;
+        if (Math.hypot(dx, dy) > 4) {
+          dragMoved = true;
+          cancelHoldDelete();
+          hideInspector();
+        }
+        if (e.buttons === 1 && !holdInterval) {
+          isDragging = true;
           const cellPx = CELL_BASE_SIZE * camera.zoom;
           camera.centerX = cameraStart.centerX - dx / cellPx;
           camera.centerY = cameraStart.centerY + dy / cellPx;
@@ -869,224 +768,165 @@
           renderWall();
           return;
         }
-
-        // Hover detection on desktop
-        if (e.target === wallCanvas) {
+        if (e.target === wallCanvas && !isDragging && !holdInterval) {
           const cell = screenToGridCell(e.clientX, e.clientY);
-          const prevKey = hoveredCell ? `${hoveredCell.x},${hoveredCell.y}` : '';
           const nextKey = `${cell.x},${cell.y}`;
-          if (prevKey !== nextKey) {
+          if (!hoveredCell || hoveredCell.x !== cell.x || hoveredCell.y !== cell.y) {
             hoveredCell = cell;
             updateHud();
             renderWall();
-            if (squaresData[nextKey]) {
-              showInspector(cell, squaresData[nextKey], e.clientX, e.clientY);
-            } else {
-              hideInspector();
-            }
+            if (squaresData[nextKey]) showInspector(cell, squaresData[nextKey], e.clientX, e.clientY);
+            else hideInspector();
           }
         }
       });
 
-      window.addEventListener('mouseup', (e) => {
-        if (!isDragging) return;
-        isDragging = false;
-        viewport.classList.remove('cursor-grabbing');
-
-        if (!dragMoved && e.target === wallCanvas) {
-          const cell = screenToGridCell(e.clientX, e.clientY);
-          handleCellTap(cell, e.clientX, e.clientY);
+      window.addEventListener('mouseup', () => {
+        cancelHoldDelete();
+        if (isDragging || dragMoved) {
+          isDragging = false;
+          dragMoved = false;
+          viewport.classList.remove('cursor-grabbing');
+          return;
         }
+        viewport.classList.remove('cursor-grabbing');
       });
 
-      // Touch Support (1-finger pan/tap + 2-finger pinch zoom)
+      wallCanvas.addEventListener('click', (e) => {
+        const cell = screenToGridCell(e.clientX, e.clientY);
+        handleCellTap(cell, e.clientX, e.clientY);
+      });
+
       wallCanvas.addEventListener('touchstart', (e) => {
         if (e.touches.length === 1) {
-          isDragging = true;
+          isDragging = false;
           dragMoved = false;
           dragStart = { x: e.touches[0].clientX, y: e.touches[0].clientY };
           cameraStart = { centerX: camera.centerX, centerY: camera.centerY };
           lastPinchDist = null;
+          const cell = screenToGridCell(e.touches[0].clientX, e.touches[0].clientY);
+          startHoldDelete(cell, e.touches[0].clientX, e.touches[0].clientY);
         } else if (e.touches.length === 2) {
+          cancelHoldDelete();
           isDragging = false;
           dragMoved = true;
           hideInspector();
-          const t1 = e.touches[0];
-          const t2 = e.touches[1];
+          const t1 = e.touches[0], t2 = e.touches[1];
           lastPinchDist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
         }
       }, { passive: false });
 
       wallCanvas.addEventListener('touchmove', (e) => {
         e.preventDefault();
-        if (e.touches.length === 1 && isDragging) {
+        if (e.touches.length === 1) {
           const dx = e.touches[0].clientX - dragStart.x;
           const dy = e.touches[0].clientY - dragStart.y;
-          if (Math.hypot(dx, dy) > 6) {
+          if (Math.hypot(dx, dy) > 8) {
             dragMoved = true;
+            cancelHoldDelete();
             hideInspector();
           }
-          const cellPx = CELL_BASE_SIZE * camera.zoom;
-          camera.centerX = cameraStart.centerX - dx / cellPx;
-          camera.centerY = cameraStart.centerY + dy / cellPx;
-          updateHud();
-          renderWall();
+          if (dragMoved && !holdInterval) {
+            isDragging = true;
+            const cellPx = CELL_BASE_SIZE * camera.zoom;
+            camera.centerX = cameraStart.centerX - dx / cellPx;
+            camera.centerY = cameraStart.centerY + dy / cellPx;
+            updateHud();
+            renderWall();
+          }
         } else if (e.touches.length === 2 && lastPinchDist) {
-          const t1 = e.touches[0];
-          const t2 = e.touches[1];
+          cancelHoldDelete();
+          const t1 = e.touches[0], t2 = e.touches[1];
           const dist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
-          const center = {
-            x: (t1.clientX + t2.clientX) / 2,
-            y: (t1.clientY + t2.clientY) / 2
-          };
+          const center = { x: (t1.clientX + t2.clientX) / 2, y: (t1.clientY + t2.clientY) / 2 };
           const rect = wallCanvas.getBoundingClientRect();
-          const factor = dist / lastPinchDist;
-          zoomAtPoint(factor, center.x - rect.left, center.y - rect.top);
+          zoomAtPoint(dist / lastPinchDist, center.x - rect.left, center.y - rect.top);
           lastPinchDist = dist;
         }
       }, { passive: false });
 
       wallCanvas.addEventListener('touchend', (e) => {
-        if (e.touches.length === 0) {
-          if (isDragging && !dragMoved) {
-            const cell = screenToGridCell(dragStart.x, dragStart.y);
-            hoveredCell = cell;
-            updateHud();
-            renderWall();
-            handleCellTap(cell, dragStart.x, dragStart.y);
-          }
-          isDragging = false;
-          lastPinchDist = null;
+        cancelHoldDelete();
+        if (e.touches.length === 0 && !dragMoved && !isDragging) {
+          const cell = screenToGridCell(dragStart.x, dragStart.y);
+          hoveredCell = cell;
+          updateHud();
+          renderWall();
+          handleCellTap(cell, dragStart.x, dragStart.y);
         }
+        isDragging = false;
+        dragMoved = false;
+        lastPinchDist = null;
       });
 
       function handleCellTap(cell, clientX, clientY) {
         const key = `${cell.x},${cell.y}`;
         const existing = squaresData[key];
-        if (existing) {
-          showInspector(cell, existing, clientX, clientY);
-        } else {
-          hideInspector();
-          openStudioModal(cell);
-        }
+        if (existing) showInspector(cell, existing, clientX, clientY);
+        else { hideInspector(); openStudioModal(cell); }
       }
 
-      // -------------------------------------------------------------------
-      // 6. CREATOR INSPECTOR POPOVER
-      // -------------------------------------------------------------------
       function showInspector(cell, data, clientX, clientY) {
         inspectorThumb.src = data.imageData;
         inspectorCoords.textContent = `(${cell.x}; ${cell.y})`;
         inspectorHandle.textContent = `@${data.handle}`;
         inspectorTime.textContent = `Claimed ${data.timestamp || 'recently'}`;
-
         const igUrl = `https://instagram.com/${encodeURIComponent(data.handle)}`;
         inspectorInstaLink.href = igUrl;
         inspectorVisitBtn.href = igUrl;
-
         inspectorCard.classList.remove('hidden');
 
-        // Smart screen clamping so popover never overflows viewport
-        const cardW = 256;
-        const cardH = 135;
-        let left = clientX + 14;
-        let top = clientY + 14;
-
+        const cardW = 256, cardH = 135;
+        let left = clientX + 14, top = clientY + 14;
         if (left + cardW > window.innerWidth - 12) left = clientX - cardW - 14;
-        if (left < 12) left = 12;
         if (top + cardH > window.innerHeight - 12) top = clientY - cardH - 14;
-        if (top < 64) top = 64;
-
         inspectorCard.style.left = `${left}px`;
         inspectorCard.style.top = `${top}px`;
       }
 
-      function hideInspector() {
-        inspectorCard.classList.add('hidden');
-      }
-
+      function hideInspector() { inspectorCard.classList.add('hidden'); }
       closeInspectorBtn.addEventListener('click', hideInspector);
 
-      // -------------------------------------------------------------------
-      // 7. SQUARE DRAWING STUDIO & AI +18 MODERATION
-      // -------------------------------------------------------------------
-      const PALETTE_COLORS = [
-        '#09090b', '#ffffff', '#ef4444', '#f97316', '#facc15', '#22c55e', '#10b981',
-        '#06b6d4', '#3b82f6', '#6366f1', '#a855f7', '#ec4899', '#92400e'
-      ];
+      // Drawing Studio
+      const PALETTE_COLORS = ['#09090b', '#ffffff', '#ef4444', '#f97316', '#facc15', '#22c55e', '#10b981', '#06b6d4', '#3b82f6', '#6366f1', '#a855f7', '#ec4899', '#92400e'];
+      let currentColor = '#09090b', currentBrushSize = 4, isEraser = false, isDrawingStroke = false, strokeHistory = [], hasDrawnAnything = false;
 
-      let currentColor = '#09090b';
-      let currentBrushSize = 4;
-      let isEraser = false;
-      let isDrawingStroke = false;
-      let strokeHistory = [];
-      let hasDrawnAnything = false;
-
-      // Populate color swatches + custom picker
       const colorPaletteEl = document.getElementById('colorPalette');
       PALETTE_COLORS.forEach((hex, idx) => {
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = `color-swatch h-7 rounded-lg border transition-transform active:scale-90 ${idx === 0 ? 'ring-2 ring-pink-500 scale-105 border-white' : 'border-zinc-700'}`;
         btn.style.backgroundColor = hex;
-        btn.dataset.color = hex;
         btn.addEventListener('click', () => selectColor(hex, btn));
         colorPaletteEl.appendChild(btn);
       });
 
-      // Custom rainbow color picker slot
       const customPickerWrap = document.createElement('label');
-      customPickerWrap.title = 'Custom Color';
       customPickerWrap.className = 'h-7 rounded-lg border border-zinc-700 bg-gradient-to-tr from-pink-500 via-amber-400 to-cyan-400 flex items-center justify-center cursor-pointer overflow-hidden relative';
-      customPickerWrap.innerHTML = `<span class="text-[10px] font-extrabold text-zinc-950 drop-shadow">+</span><input type="color" id="customColorInput" value="#ec4899" class="opacity-0 absolute inset-0 w-full h-full cursor-pointer" />`;
+      customPickerWrap.innerHTML = `<span class="text-[10px] font-extrabold text-zinc-950">+</span><input type="color" id="customColorInput" value="#ec4899" class="opacity-0 absolute inset-0 w-full h-full cursor-pointer" />`;
       colorPaletteEl.appendChild(customPickerWrap);
-
-      document.getElementById('customColorInput').addEventListener('input', (e) => {
-        selectColor(e.target.value, customPickerWrap);
-      });
+      document.getElementById('customColorInput').addEventListener('input', (e) => selectColor(e.target.value, customPickerWrap));
 
       function selectColor(hex, activeBtn) {
-        currentColor = hex;
-        isEraser = false;
-        updateEraserUI();
-        document.querySelectorAll('.color-swatch').forEach(el => {
-          el.classList.remove('ring-2', 'ring-pink-500', 'scale-105', 'border-white');
-          el.classList.add('border-zinc-700');
-        });
-        customPickerWrap.classList.remove('ring-2', 'ring-pink-500', 'scale-105');
-        if (activeBtn) {
-          activeBtn.classList.add('ring-2', 'ring-pink-500', 'scale-105');
-        }
+        currentColor = hex; isEraser = false; updateEraserUI();
+        document.querySelectorAll('.color-swatch').forEach(el => { el.classList.remove('ring-2', 'ring-pink-500', 'scale-105', 'border-white'); el.classList.add('border-zinc-700'); });
+        if (activeBtn) activeBtn.classList.add('ring-2', 'ring-pink-500', 'scale-105');
       }
 
-      // Brush Size Buttons
       document.querySelectorAll('.brush-size-btn').forEach(btn => {
         btn.addEventListener('click', () => {
           currentBrushSize = Number(btn.dataset.size);
-          document.querySelectorAll('.brush-size-btn').forEach(b => {
-            b.classList.remove('bg-zinc-800', 'text-white', 'ring-1', 'ring-pink-500');
-            b.classList.add('bg-zinc-900', 'text-zinc-300');
-          });
+          document.querySelectorAll('.brush-size-btn').forEach(b => { b.classList.remove('bg-zinc-800', 'text-white', 'ring-1', 'ring-pink-500'); b.classList.add('bg-zinc-900', 'text-zinc-300'); });
           btn.classList.add('bg-zinc-800', 'text-white', 'ring-1', 'ring-pink-500');
-          btn.classList.remove('bg-zinc-900', 'text-zinc-300');
         });
       });
 
-      // Eraser toggle
       const eraserBtn = document.getElementById('eraserBtn');
       function updateEraserUI() {
-        if (isEraser) {
-          eraserBtn.classList.add('bg-pink-600', 'text-white', 'border-pink-500');
-          eraserBtn.classList.remove('bg-zinc-900', 'text-zinc-300', 'border-zinc-800');
-        } else {
-          eraserBtn.classList.remove('bg-pink-600', 'text-white', 'border-pink-500');
-          eraserBtn.classList.add('bg-zinc-900', 'text-zinc-300', 'border-zinc-800');
-        }
+        if (isEraser) eraserBtn.className = 'px-2.5 h-8 rounded-xl bg-pink-600 text-white text-xs font-medium flex items-center gap-1 border border-pink-500 transition';
+        else eraserBtn.className = 'px-2.5 h-8 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-zinc-300 text-xs font-medium flex items-center gap-1 border border-zinc-800 transition';
       }
-      eraserBtn.addEventListener('click', () => {
-        isEraser = !isEraser;
-        updateEraserUI();
-      });
+      eraserBtn.addEventListener('click', () => { isEraser = !isEraser; updateEraserUI(); });
 
       function resetStudioCanvas() {
         drawCtx.fillStyle = '#ffffff';
@@ -1098,54 +938,35 @@
       document.getElementById('undoBtn').addEventListener('click', () => {
         if (strokeHistory.length > 1) {
           strokeHistory.pop();
-          const prev = strokeHistory[strokeHistory.length - 1];
-          drawCtx.putImageData(prev, 0, 0);
+          drawCtx.putImageData(strokeHistory[strokeHistory.length - 1], 0, 0);
           if (strokeHistory.length === 1) hasDrawnAnything = false;
         }
       });
-
-      document.getElementById('clearCanvasBtn').addEventListener('click', () => {
-        resetStudioCanvas();
-      });
+      document.getElementById('clearCanvasBtn').addEventListener('click', resetStudioCanvas);
 
       function getDrawPos(e) {
         const rect = drawCanvas.getBoundingClientRect();
         const clientX = e.touches ? e.touches[0].clientX : e.clientX;
         const clientY = e.touches ? e.touches[0].clientY : e.clientY;
-        return {
-          x: ((clientX - rect.left) / rect.width) * drawCanvas.width,
-          y: ((clientY - rect.top) / rect.height) * drawCanvas.height
-        };
+        return { x: ((clientX - rect.left) / rect.width) * drawCanvas.width, y: ((clientY - rect.top) / rect.height) * drawCanvas.height };
       }
 
       function startStroke(e) {
-        e.preventDefault();
-        isDrawingStroke = true;
-        hasDrawnAnything = true;
+        e.preventDefault(); isDrawingStroke = true; hasDrawnAnything = true;
         const pos = getDrawPos(e);
-        drawCtx.lineCap = 'round';
-        drawCtx.lineJoin = 'round';
+        drawCtx.lineCap = 'round'; drawCtx.lineJoin = 'round';
         drawCtx.lineWidth = currentBrushSize;
         drawCtx.strokeStyle = isEraser ? '#ffffff' : currentColor;
-        drawCtx.beginPath();
-        drawCtx.moveTo(pos.x, pos.y);
-        // Draw single dot immediately on click/tap
-        drawCtx.lineTo(pos.x + 0.1, pos.y + 0.1);
-        drawCtx.stroke();
+        drawCtx.beginPath(); drawCtx.moveTo(pos.x, pos.y);
+        drawCtx.lineTo(pos.x + 0.1, pos.y + 0.1); drawCtx.stroke();
       }
-
       function moveStroke(e) {
-        if (!isDrawingStroke) return;
-        e.preventDefault();
+        if (!isDrawingStroke) return; e.preventDefault();
         const pos = getDrawPos(e);
-        drawCtx.lineTo(pos.x, pos.y);
-        drawCtx.stroke();
+        drawCtx.lineTo(pos.x, pos.y); drawCtx.stroke();
       }
-
       function endStroke() {
-        if (!isDrawingStroke) return;
-        isDrawingStroke = false;
-        drawCtx.closePath();
+        if (!isDrawingStroke) return; isDrawingStroke = false; drawCtx.closePath();
         if (strokeHistory.length > 25) strokeHistory.shift();
         strokeHistory.push(drawCtx.getImageData(0, 0, drawCanvas.width, drawCanvas.height));
       }
@@ -1153,7 +974,6 @@
       drawCanvas.addEventListener('mousedown', startStroke);
       drawCanvas.addEventListener('mousemove', moveStroke);
       window.addEventListener('mouseup', endStroke);
-
       drawCanvas.addEventListener('touchstart', startStroke, { passive: false });
       drawCanvas.addEventListener('touchmove', moveStroke, { passive: false });
       drawCanvas.addEventListener('touchend', endStroke);
@@ -1166,128 +986,70 @@
         publishBtn.disabled = false;
         studioModal.classList.remove('hidden');
       }
+      closeStudioBtn.addEventListener('click', () => studioModal.classList.add('hidden'));
 
-      function closeStudioModal() {
-        studioModal.classList.add('hidden');
-        activeStudioCell = null;
-      }
+      instaInput.addEventListener('input', () => { instaInput.value = instaInput.value.replace(/^@+/, '').replace(/\s+/g, ''); });
 
-      closeStudioBtn.addEventListener('click', closeStudioModal);
-
-      // Clean Instagram handle helper
-      instaInput.addEventListener('input', () => {
-        instaInput.value = instaInput.value.replace(/^@+/, '').replace(/\s+/g, '');
-      });
-
-      // Simulated AI +18 Moderation Check & Publish Flow
-      function runPublishFlow(forceNsfwTrigger = false) {
+      function runPublishFlow(forceNsfw = false) {
         if (!activeStudioCell) return;
-
         let handle = instaInput.value.trim().replace(/^@+/, '');
-        if (!handle && !forceNsfwTrigger) {
-          instaInput.focus();
-          showToast('Enter your @instagram handle so visitors know who drew this!', 'error');
-          return;
-        }
+        if (!handle && !forceNsfw) { instaInput.focus(); showToast('Enter your @instagram handle!', 'error'); return; }
         if (!handle) handle = 'test_user';
+        if (!hasDrawnAnything && !forceNsfw) { showToast('Draw something before publishing!', 'error'); return; }
 
-        if (!hasDrawnAnything && !forceNsfwTrigger) {
-          showToast('Draw something on the canvas before publishing!', 'error');
-          return;
-        }
-
-        // Start AI Safety Scan Animation
         publishBtn.disabled = true;
         aiScanOverlay.classList.remove('hidden');
         aiScanStatusText.textContent = 'Scanning artwork for +18 / explicit content...';
 
         setTimeout(() => {
-          aiScanStatusText.textContent = 'Verifying community safety score...';
-        }, 750);
-
-        setTimeout(() => {
-          const lowerHandle = handle.toLowerCase();
-          const flaggedUnsafe = forceNsfwTrigger || lowerHandle.includes('nsfw') || lowerHandle.includes('18+') || lowerHandle.includes('xxx');
-
           aiScanOverlay.classList.add('hidden');
           publishBtn.disabled = false;
-
-          if (flaggedUnsafe) {
-            // Auto-delete unsafe drawing
+          const flagged = forceNsfw || handle.toLowerCase().includes('nsfw');
+          if (flagged) {
             resetStudioCanvas();
-            showToast('AI Shield Blocked & Deleted: +18 or explicit content is not allowed on PIXELGRAM.', 'error');
+            showToast('AI Shield Blocked: +18 content is not allowed.', 'error');
             return;
           }
 
-          // Approved! Save square onto the wall
           const dataUrl = drawCanvas.toDataURL('image/png');
           const key = `${activeStudioCell.x},${activeStudioCell.y}`;
           const img = new Image();
           img.onload = () => renderWall();
           img.src = dataUrl;
 
-          squaresData[key] = {
-            handle,
-            imageData: dataUrl,
-            timestamp: 'Just now',
-            imgObj: img
-          };
-
+          squaresData[key] = { handle, imageData: dataUrl, timestamp: 'Just now', imgObj: img };
           saveToStorage();
-          const publishedCoords = `(${activeStudioCell.x}; ${activeStudioCell.y})`;
-          closeStudioModal();
+          studioModal.classList.add('hidden');
           renderWall();
-          showToast(`Published at ${publishedCoords} by @${handle}`, 'success');
+          showToast(`Published at (${activeStudioCell.x}; ${activeStudioCell.y})`, 'success');
         }, 1500);
       }
 
       publishBtn.addEventListener('click', () => runPublishFlow(false));
       testNsfwBtn.addEventListener('click', () => runPublishFlow(true));
 
-      // -------------------------------------------------------------------
-      // 8. UI CONTROLS, MODALS & TOASTS
-      // -------------------------------------------------------------------
-      zoomInBtn.addEventListener('click', () => {
-        const rect = wallCanvas.getBoundingClientRect();
-        zoomAtPoint(1.25, rect.width / 2, rect.height / 2);
-      });
-
-      zoomOutBtn.addEventListener('click', () => {
-        const rect = wallCanvas.getBoundingClientRect();
-        zoomAtPoint(0.8, rect.width / 2, rect.height / 2);
-      });
-
+      zoomInBtn.addEventListener('click', () => { const rect = wallCanvas.getBoundingClientRect(); zoomAtPoint(1.25, rect.width / 2, rect.height / 2); });
+      zoomOutBtn.addEventListener('click', () => { const rect = wallCanvas.getBoundingClientRect(); zoomAtPoint(0.8, rect.width / 2, rect.height / 2); });
       resetZoomBtn.addEventListener('click', () => goToCoordinate(0, 0, 1));
       goOriginBtn.addEventListener('click', () => goToCoordinate(0, 0, camera.zoom));
 
       jumpToggleBtn.addEventListener('click', () => {
         jumpForm.classList.toggle('hidden');
         jumpForm.classList.toggle('flex');
-        if (!jumpForm.classList.contains('hidden')) {
-          jumpXInput.focus();
-        }
       });
-
       jumpForm.addEventListener('submit', (e) => {
         e.preventDefault();
-        const tx = parseInt(jumpXInput.value, 10) || 0;
-        const ty = parseInt(jumpYInput.value, 10) || 0;
-        goToCoordinate(tx, ty, Math.max(1, camera.zoom));
-        jumpForm.classList.add('hidden');
-        jumpForm.classList.remove('flex');
-        showToast(`Jumped to (${tx}; ${ty})`, 'info');
+        goToCoordinate(parseInt(jumpXInput.value, 10) || 0, parseInt(jumpYInput.value, 10) || 0, Math.max(1, camera.zoom));
+        jumpForm.classList.add('hidden'); jumpForm.classList.remove('flex');
       });
 
       goLiveBtn.addEventListener('click', () => liveGuideModal.classList.remove('hidden'));
       closeLiveGuideBtn.addEventListener('click', () => liveGuideModal.classList.add('hidden'));
       doneLiveGuideBtn.addEventListener('click', () => liveGuideModal.classList.add('hidden'));
-
       resetWallDemoBtn.addEventListener('click', () => {
-        seedInitialWall();
-        preloadSquareImages();
-        goToCoordinate(0, 0, 1);
+        squaresData = {}; saveToStorage(); renderWall(); goToCoordinate(0, 0, 1);
         liveGuideModal.classList.add('hidden');
-        showToast('Wall cleared & centered at (0; 0).', 'info');
+        showToast('Wall cleared.', 'info');
       });
 
       function showToast(message, type = 'info') {
@@ -1302,17 +1064,9 @@
         toast.className = `pointer-events-auto px-4 py-2.5 rounded-2xl border backdrop-blur-md shadow-2xl text-xs font-semibold flex items-center gap-2 transition-all duration-300 ${styles[type] || styles.info}`;
         toast.textContent = message;
         container.appendChild(toast);
-
-        setTimeout(() => {
-          toast.style.opacity = '0';
-          toast.style.transform = 'translateY(-8px)';
-          setTimeout(() => toast.remove(), 300);
-        }, 3400);
+        setTimeout(() => { toast.style.opacity = '0'; setTimeout(() => toast.remove(), 300); }, 3400);
       }
 
-      // -------------------------------------------------------------------
-      // 9. INITIALIZE APP DIRECTLY AT (x; y) = (0; 0)
-      // -------------------------------------------------------------------
       window.addEventListener('resize', resizeWallCanvas);
       window.addEventListener('load', () => {
         loadFromStorage();
@@ -1322,4 +1076,4 @@
     })();
   </script>
 </body>
-                </html>
+</html>
