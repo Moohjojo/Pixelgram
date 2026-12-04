@@ -61,12 +61,21 @@
       </div>
     </div>
 
-    <!-- COORDINATE TRACKER -->
+    <!-- TOP-CENTER COORDINATE TRACKER & TELEPORT GO FORM -->
     <div class="fixed top-3.5 left-1/2 -translate-x-1/2 z-30 flex items-center gap-1.5 bg-zinc-950/85 backdrop-blur-md border border-zinc-800/90 px-3 py-1.5 rounded-2xl shadow-2xl">
-      <button id="goOriginBtn" class="flex items-center gap-1.5 text-xs font-mono font-bold text-zinc-100 hover:text-pink-400 transition">
+      <button id="goOriginBtn" class="flex items-center gap-1.5 text-xs font-mono font-bold text-zinc-100 hover:text-pink-400 transition px-1 py-0.5 rounded-lg">
         <span class="text-pink-400">📍</span>
         <span id="liveCoordsLabel">(0; 0)</span>
       </button>
+      <div class="h-4 w-px bg-zinc-800"></div>
+      <button id="jumpToggleBtn" title="Teleport to any coordinate" class="text-[11px] font-semibold text-zinc-400 hover:text-white px-2 py-1 rounded-lg hover:bg-zinc-800/80 transition">
+        Go 🚀
+      </button>
+      <form id="jumpForm" class="hidden items-center gap-1 pl-1">
+        <input id="jumpXInput" type="number" placeholder="X" required class="w-12 px-1.5 py-0.5 text-xs font-mono bg-zinc-900 border border-zinc-700 rounded-md text-white text-center outline-none focus:border-pink-500" />
+        <input id="jumpYInput" type="number" placeholder="Y" required class="w-12 px-1.5 py-0.5 text-xs font-mono bg-zinc-900 border border-zinc-700 rounded-md text-white text-center outline-none focus:border-pink-500" />
+        <button type="submit" class="px-2 py-0.5 text-[11px] font-bold bg-pink-600 hover:bg-pink-500 text-white rounded-md">↵</button>
+      </form>
     </div>
 
     <!-- ZOOM CONTROLS -->
@@ -349,18 +358,18 @@
           const sx = cellToScreenX(gx), sy = cellToScreenY(gy);
           
           if (item.status === 'drawing') {
-            ctx.fillStyle = 'rgba(56, 189, 248, 0.15)';
+            ctx.fillStyle = 'rgba(9, 9, 11, 0.75)';
             ctx.fillRect(sx, sy, cellPx, cellPx);
             if (item.imgObj && item.imgObj.complete) {
-              ctx.globalAlpha = 0.55;
+              ctx.globalAlpha = 0.4;
               ctx.drawImage(item.imgObj, sx, sy, cellPx, cellPx);
               ctx.globalAlpha = 1.0;
             }
-            if (camera.zoom >= 1.2) {
+            if (camera.zoom >= 1.0) {
               ctx.fillStyle = '#38bdf8';
-              ctx.font = `bold ${Math.max(9, Math.round(10 * Math.min(camera.zoom, 2)))}px Inter, sans-serif`;
+              ctx.font = `bold ${Math.max(8, Math.round(9 * Math.min(camera.zoom, 2)))}px Inter, sans-serif`;
               ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-              ctx.fillText('⚡ Drawing...', sx + cellPx / 2, sy + cellPx / 2);
+              ctx.fillText('🎨 Drawing...', sx + cellPx / 2, sy + cellPx / 2);
             }
           } else {
             ctx.fillStyle = '#ffffff';
@@ -451,6 +460,29 @@
         showToast('Square deleted!', 'success');
       } else {
         showToast('Incorrect PIN code!', 'error');
+      }
+    });
+
+    // Teleport Go Button Toggle & Form Submit Logic
+    const jumpToggleBtn = document.getElementById('jumpToggleBtn');
+    const jumpForm = document.getElementById('jumpForm');
+    jumpToggleBtn.onclick = () => {
+      jumpForm.classList.toggle('hidden');
+      jumpForm.classList.toggle('flex');
+      if (jumpForm.classList.contains('flex')) {
+        document.getElementById('jumpXInput').focus();
+      }
+    };
+
+    jumpForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const tx = parseInt(document.getElementById('jumpXInput').value, 10);
+      const ty = parseInt(document.getElementById('jumpYInput').value, 10);
+      if (!isNaN(tx) && !isNaN(ty)) {
+        goToCoordinate(tx, ty, camera.zoom);
+        jumpForm.classList.add('hidden');
+        jumpForm.classList.remove('flex');
+        showToast(`Teleported to (${tx}; ${ty})!`, 'info');
       }
     });
 
