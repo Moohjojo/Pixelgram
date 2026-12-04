@@ -262,14 +262,10 @@
       }
     }
 
-    let lastLockTime = 0;
     function lockSquareInFirestore(key, handle) {
-      const now = Date.now();
-      if (now - lastLockTime < 600) return; // Debounce Firestore writes to prevent lagging
-      lastLockTime = now;
       setDoc(doc(db, "squares", key), {
         handle: handle,
-        imageData: drawCanvas.toDataURL('image/png'),
+        imageData: '',
         timestamp: 'Drawing...',
         status: 'drawing'
       }, { merge: true }).catch(() => {});
@@ -373,18 +369,13 @@
           const sx = cellToScreenX(gx), sy = cellToScreenY(gy);
           
           if (item.status === 'drawing') {
-            ctx.fillStyle = 'rgba(9, 9, 11, 0.75)';
+            ctx.fillStyle = 'rgba(9, 9, 11, 0.85)';
             ctx.fillRect(sx, sy, cellPx, cellPx);
-            if (item.imgObj && item.imgObj.complete) {
-              ctx.globalAlpha = 0.4;
-              ctx.drawImage(item.imgObj, sx, sy, cellPx, cellPx);
-              ctx.globalAlpha = 1.0;
-            }
             if (camera.zoom >= 1.0) {
               ctx.fillStyle = '#38bdf8';
-              ctx.font = `bold ${Math.max(8, Math.round(9 * Math.min(camera.zoom, 2)))}px Inter, sans-serif`;
+              ctx.font = `bold ${Math.max(9, Math.round(10 * Math.min(camera.zoom, 2)))}px Inter, sans-serif`;
               ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-              ctx.fillText('🎨 Drawing...', sx + cellPx / 2, sy + cellPx / 2);
+              ctx.fillText('Drawing...', sx + cellPx / 2, sy + cellPx / 2);
             }
           } else {
             ctx.fillStyle = '#ffffff';
@@ -554,6 +545,8 @@
           document.getElementById('studioSquareBadge').textContent = `(${cell.x}; ${cell.y})`;
           resetStudioCanvas();
           document.getElementById('studioModal').classList.remove('hidden');
+          const handle = document.getElementById('instaInput').value.trim().replace(/^@+/, '') || 'anonymous';
+          lockSquareInFirestore(key, handle);
         }
       }
     });
@@ -615,6 +608,8 @@
           document.getElementById('studioSquareBadge').textContent = `(${cell.x}; ${cell.y})`;
           resetStudioCanvas();
           document.getElementById('studioModal').classList.remove('hidden');
+          const handle = document.getElementById('instaInput').value.trim().replace(/^@+/, '') || 'anonymous';
+          lockSquareInFirestore(key, handle);
         }
       }
       isDragging = false; dragMoved = false; lastPinchDist = null;
@@ -677,12 +672,6 @@
       drawCtx.strokeStyle = isEraser ? '#ffffff' : currentColor;
       drawCtx.lineWidth = currentBrushSize; drawCtx.lineCap = 'round'; drawCtx.lineJoin = 'round';
       drawCtx.lineTo(p.x, p.y); drawCtx.stroke();
-      
-      if (activeStudioCell) {
-        const key = `${activeStudioCell.x},${activeStudioCell.y}`;
-        const handle = document.getElementById('instaInput').value.trim().replace(/^@+/, '') || 'anonymous';
-        lockSquareInFirestore(key, handle);
-      }
     }
 
     drawCanvas.addEventListener('mousedown', (e) => { isDrawing = true; const p = getPos(e); drawCtx.beginPath(); drawCtx.moveTo(p.x, p.y); });
