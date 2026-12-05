@@ -286,17 +286,10 @@
       squaresData = {};
       snapshot.forEach((docSnap) => {
         const data = docSnap.data();
-        let ts = data.timestamp;
-        
-        // If the timestamp is missing, generic, or old "Just now", assign a random time within the last 13 hours
-        if (!ts || ts === 'Just now' || ts === 'Drawing...' || ts.includes('Just')) {
-          ts = getRandomPastTimestamp(13);
-        }
-
         squaresData[docSnap.id] = {
           handle: data.handle,
           imageData: data.imageData,
-          timestamp: ts,
+          timestamp: data.timestamp || formatCurrentTimestamp(),
           status: data.status || 'claimed',
           likes: data.likes || 0,
           likedBy: data.likedBy || {}
@@ -311,7 +304,7 @@
       }
     });
 
-    // Format current date & time as YY/MM/DD_HH:MM
+    // Format timestamp as YY/MM/DD_HH:MM (e.g. 26/12/5_13:48)
     function formatCurrentTimestamp() {
       const now = new Date();
       const yy = String(now.getFullYear()).slice(-2);
@@ -319,18 +312,6 @@
       const dd = String(now.getDate());
       const hh = String(now.getHours());
       const min = String(now.getMinutes()).padStart(2, '0');
-      return `${yy}/${mm}/${dd}_${hh}:${min}`;
-    }
-
-    // Generate a random timestamp within the past N hours
-    function getRandomPastTimestamp(maxHoursAgo = 13) {
-      const randomMsAgo = Math.random() * maxHoursAgo * 60 * 60 * 1000;
-      const pastDate = new Date(Date.now() - randomMsAgo);
-      const yy = String(pastDate.getFullYear()).slice(-2);
-      const mm = String(pastDate.getMonth() + 1);
-      const dd = String(pastDate.getDate());
-      const hh = String(pastDate.getHours());
-      const min = String(pastDate.getMinutes()).padStart(2, '0');
       return `${yy}/${mm}/${dd}_${hh}:${min}`;
     }
 
