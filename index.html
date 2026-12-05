@@ -256,6 +256,7 @@
 
     let isDragging = false, dragMoved = false, dragStart = { x: 0, y: 0 }, cameraStart = { centerX: 0, centerY: 0 }, lastPinchDist = null;
     let holdTimer = null;
+    let holdTriggered = false;
     const HOLD_DURATION_MS = 5000;
 
     let lastTapTime = 0, tapCount = 0, quickPreviewTimer = null;
@@ -581,17 +582,17 @@
       const target = squaresData[key];
       if (!target) return;
 
+      holdTriggered = false;
       holdTimer = setTimeout(() => {
+        holdTriggered = true;
         window.pendingDeleteKey = key;
         
-        // If it's currently an active "drawing" slot, show cancel painting modal
         if (target.status === 'drawing' && (!target.imageData || target.imageData === '')) {
           document.getElementById('cancelTargetCoords').textContent = `(${cell.x};${cell.y})`;
           document.getElementById('cancelDrawingPinModal').classList.remove('hidden');
           document.getElementById('cancelDrawingPinInput').value = '';
           document.getElementById('cancelDrawingPinInput').focus();
         } else {
-          // Otherwise it's a finished drawing -> show standard delete square modal
           document.getElementById('deleteTargetCoords').textContent = `(${cell.x};${cell.y})`;
           document.getElementById('deletePinModal').classList.remove('hidden');
           document.getElementById('deletePinInput').value = '';
@@ -694,6 +695,7 @@
     window.addEventListener('mouseup', (e) => {
       cancelSecretHold();
       viewport.classList.remove('cursor-grabbing');
+      if (holdTriggered) { holdTriggered = false; isDragging = false; dragMoved = false; return; }
       if (isDragging || dragMoved) { isDragging = false; dragMoved = false; return; }
       if (e.target === wallCanvas) {
         const cell = screenToGridCell(e.clientX, e.clientY);
@@ -756,6 +758,7 @@
 
     wallCanvas.addEventListener('touchend', (e) => {
       cancelSecretHold();
+      if (holdTriggered) { holdTriggered = false; isDragging = false; dragMoved = false; lastPinchDist = null; return; }
       if (e.touches.length === 0 && !dragMoved && !isDragging) {
         const cell = screenToGridCell(dragStart.x, dragStart.y);
         if (checkTripleTap(cell)) return;
