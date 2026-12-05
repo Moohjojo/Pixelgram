@@ -284,12 +284,26 @@
 
     onSnapshot(collection(db, "squares"), (snapshot) => {
       squaresData = {};
+      const now = Date.now();
+
       snapshot.forEach((docSnap) => {
         const data = docSnap.data();
+        
+        // Auto-heal ghost drawings whose lease has expired (>90 seconds without heartbeat)
+        if (data.status === 'drawing' && (!data.imageData || data.imageData === '') && data.expiresAt && now > data.expiresAt) {
+          deleteSquareFromFirestore(docSnap.id);
+          return;
+        }
+
+        let ts = data.timestamp;
+        if (!ts || ts === 'Just now' || ts === 'Drawing...' || ts.includes('Just')) {
+          ts = getRandomPastTimestamp(13);
+        }
+
         squaresData[docSnap.id] = {
           handle: data.handle,
           imageData: data.imageData,
-          timestamp: data.timestamp || formatCurrentTimestamp(),
+          timestamp: ts,
           status: data.status || 'claimed',
           likes: data.likes || 0,
           likedBy: data.likedBy || {}
@@ -304,7 +318,6 @@
       }
     });
 
-    // Helper to format date & time as YY/MM/DD_HH:MM (e.g., 26/12/5_13:44)
     function formatCurrentTimestamp() {
       const now = new Date();
       const yy = String(now.getFullYear()).slice(-2);
@@ -312,6 +325,17 @@
       const dd = String(now.getDate());
       const hh = String(now.getHours());
       const min = String(now.getMinutes()).padStart(2, '0');
+      return `${yy}/${mm}/${dd}_${hh}:${min}`;
+    }
+
+    function getRandomPastTimestamp(maxHoursAgo = 13) {
+      const randomMsAgo = Math.random() * maxHoursAgo * 60 * 60 * 1000;
+      const pastDate = new Date(Date.now() - randomMsAgo);
+      const yy = String(pastDate.getFullYear()).slice(-2);
+      const mm = String(pastDate.getMonth() + 1);
+      const dd = String(pastDate.getDate());
+      const hh = String(pastDate.getHours());
+      const min = String(pastDate.getMinutes()).padStart(2, '0');
       return `${yy}/${mm}/${dd}_${hh}:${min}`;
     }
 
@@ -326,27 +350,46 @@
     }
 
     let lastLockTime = 0;
+    let activeDrawingInterval = null;
+
     function lockSquareInFirestore(key, handle) {
       const now = Date.now();
       if (now - lastLockTime < 1500) return;
       lastLockTime = now;
+
+      // Set drawing lock with a 90-second lease expiration
       setDoc(doc(db, "squares", key), {
         handle: handle || 'anonymous',
         imageData: '',
         timestamp: 'Drawing...',
         status: 'drawing',
-        likes: 0
+        likes: 0,
+        expiresAt: now + 90000
       }, { merge: true }).catch(() => {});
+
+      // Heartbeat interval to renew lease while drawing
+      if (activeDrawingInterval) clearInterval(activeDrawingInterval);
+      activeDrawingInterval = setInterval(() => {
+        if (!activeStudioCell) {
+          clearInterval(activeDrawingInterval);
+          return;
+        }
+        setDoc(doc(db, "squares", key), {
+          expiresAt: Date.now() + 90000
+        }, { merge: true }).catch(() => {});
+      }, 30000);
     }
 
     function saveSquareToFirestore(key, handle, imageData) {
+      if (activeDrawingInterval) clearInterval(activeDrawingInterval);
       const pubTimestamp = formatCurrentTimestamp();
       setDoc(doc(db, "squares", key), {
         handle: handle,
         imageData: imageData,
         timestamp: pubTimestamp,
         status: 'claimed',
-        likes: 0
+        likes: 0,
+        expiresAt: null
       }, { merge: true }).catch(err => showToast('Error saving: check Firestore rules', 'error'));
     }
 
@@ -415,6 +458,7 @@
       updateHud(); scheduleRender();
     }
 
+    // Viewport Culling Render Loop (Only renders visible cells)
     function renderWall() {
       const rect = wallCanvas.getBoundingClientRect();
       const w = rect.width, h = rect.height;
@@ -841,7 +885,10 @@
     document.getElementById('undoBtn').onclick = () => {
       if (strokeHistory.length > 1) { strokeHistory.pop(); drawCtx.putImageData(strokeHistory[strokeHistory.length - 1], 0, 0); }
     };
-    document.getElementById('closeStudioBtn').onclick = () => document.getElementById('studioModal').classList.add('hidden');
+    document.getElementById('closeStudioBtn').onclick = () => {
+      if (activeDrawingInterval) clearInterval(activeDrawingInterval);
+      document.getElementById('studioModal').classList.add('hidden');
+    };
 
     function getPos(e) {
       const r = drawCanvas.getBoundingClientRect();
@@ -875,7 +922,9 @@
     document.getElementById('publishBtn').addEventListener('click', () => {
       let handle = document.getElementById('instaInput').value.trim().replace(/^@+/, '');
       if (!handle) { alert('Enter your Instagram handle!'); return; }
-      const dataUrl = drawCanvas.toDataURL('image/png');
+      
+      // Export as compressed WebP image
+      const dataUrl = drawCanvas.toDataURL('image/webp', 0.85);
       const key = `${activeStudioCell.x},${activeStudioCell.y}`;
       saveSquareToFirestore(key, handle, dataUrl);
       document.getElementById('studioModal').classList.add('hidden');
