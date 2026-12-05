@@ -289,8 +289,12 @@
       snapshot.forEach((docSnap) => {
         const data = docSnap.data();
         
-        // Auto-heal ghost drawings whose lease has expired
-        if (data.status === 'drawing' && (!data.imageData || data.imageData === '') && data.expiresAt && now > data.expiresAt) {
+        // Auto-heal ghost drawings (Handles both regular expired leases and legacy stuck squares)
+        const isStuckDrawing = data.status === 'drawing' && (!data.imageData || data.imageData === '');
+        const hasExpiredLease = data.expiresAt && now > data.expiresAt;
+        const isLegacyStuck = isStuckDrawing && (!data.expiresAt || (data.updatedAt && now - data.updatedAt > 90000));
+
+        if (isStuckDrawing && (hasExpiredLease || isLegacyStuck)) {
           deleteSquareFromFirestore(docSnap.id);
           return;
         }
@@ -307,7 +311,8 @@
           status: data.status || 'claimed',
           likes: data.likes || 0,
           likedBy: data.likedBy || {},
-          expiresAt: data.expiresAt || null
+          expiresAt: data.expiresAt || null,
+          updatedAt: data.updatedAt || null
         };
       });
       preloadSquareImages();
@@ -324,7 +329,11 @@
       const now = Date.now();
       let changed = false;
       for (const [key, item] of Object.entries(squaresData)) {
-        if (item.status === 'drawing' && item.expiresAt && now > item.expiresAt) {
+        const isStuckDrawing = item.status === 'drawing' && (!item.imageData || item.imageData === '');
+        const hasExpiredLease = item.expiresAt && now > item.expiresAt;
+        const isLegacyStuck = isStuckDrawing && (!item.expiresAt || (item.updatedAt && now - item.updatedAt > 90000));
+
+        if (isStuckDrawing && (hasExpiredLease || isLegacyStuck)) {
           deleteSquareFromFirestore(key);
           delete squaresData[key];
           changed = true;
@@ -381,7 +390,8 @@
         timestamp: 'Drawing...',
         status: 'drawing',
         likes: 0,
-        expiresAt: now + 90000
+        expiresAt: now + 90000,
+        updatedAt: now
       }, { merge: true }).catch(() => {});
 
       if (activeDrawingInterval) clearInterval(activeDrawingInterval);
@@ -391,7 +401,8 @@
           return;
         }
         setDoc(doc(db, "squares", key), {
-          expiresAt: Date.now() + 90000
+          expiresAt: Date.now() + 90000,
+          updatedAt: Date.now()
         }, { merge: true }).catch(() => {});
       }, 30000);
     }
@@ -405,7 +416,8 @@
         timestamp: pubTimestamp,
         status: 'claimed',
         likes: 0,
-        expiresAt: null
+        expiresAt: null,
+        updatedAt: Date.now()
       }, { merge: true }).catch(err => showToast('Error saving: check Firestore rules', 'error'));
     }
 
@@ -770,7 +782,6 @@
       }
     });
 
-    // Updated click handler with real-time liveness check for "Drawing..." squares
     window.addEventListener('mouseup', (e) => {
       cancelSecretHold();
       viewport.classList.remove('cursor-grabbing');
@@ -785,9 +796,10 @@
         const now = Date.now();
 
         if (target && target.status === 'drawing' && (!target.imageData || target.imageData === '')) {
-          // Double-check on click: has the lease expired right now?
-          if (target.expiresAt && now > target.expiresAt) {
-            // It expired! Instantly wipe it and open studio
+          const isExpired = target.expiresAt && now > target.expiresAt;
+          const isLegacy = !target.expiresAt && target.updatedAt && now - target.updatedAt > 90000;
+
+          if (isExpired || isLegacy || !target.expiresAt) {
             deleteSquareFromFirestore(key);
             delete squaresData[key];
             hideInspector();
@@ -796,7 +808,6 @@
             resetStudioCanvas();
             document.getElementById('studioModal').classList.remove('hidden');
           } else {
-            // Still actively being drawn by someone
             showToast('Square is currently being drawn by someone!', 'error');
           }
         } else if (target && target.imageData) {
@@ -850,7 +861,6 @@
       }
     }, { passive: false });
 
-    // Updated touch end handler with real-time liveness check
     wallCanvas.addEventListener('touchend', (e) => {
       cancelSecretHold();
       if (holdTriggered) { holdTriggered = false; isDragging = false; dragMoved = false; lastPinchDist = null; return; }
@@ -863,7 +873,10 @@
         const now = Date.now();
 
         if (target && target.status === 'drawing' && (!target.imageData || target.imageData === '')) {
-          if (target.expiresAt && now > target.expiresAt) {
+          const isExpired = target.expiresAt && now > target.expiresAt;
+          const isLegacy = !target.expiresAt && target.updatedAt && now - target.updatedAt > 90000;
+
+          if (isExpired || isLegacy || !target.expiresAt) {
             deleteSquareFromFirestore(key);
             delete squaresData[key];
             hideInspector();
