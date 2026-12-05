@@ -289,7 +289,7 @@
       snapshot.forEach((docSnap) => {
         const data = docSnap.data();
         
-        // Auto-heal ghost drawings whose lease has expired (>90 seconds without heartbeat)
+        // Auto-heal ghost drawings whose lease has expired
         if (data.status === 'drawing' && (!data.imageData || data.imageData === '') && data.expiresAt && now > data.expiresAt) {
           deleteSquareFromFirestore(docSnap.id);
           return;
@@ -306,7 +306,8 @@
           timestamp: ts,
           status: data.status || 'claimed',
           likes: data.likes || 0,
-          likedBy: data.likedBy || {}
+          likedBy: data.likedBy || {},
+          expiresAt: data.expiresAt || null
         };
       });
       preloadSquareImages();
@@ -317,6 +318,23 @@
         updateInspectorCardContent(squaresData[currentInspectedKey]);
       }
     });
+
+    // Active client-side sweep every 10 seconds to instantly wipe expired drawing leases
+    setInterval(() => {
+      const now = Date.now();
+      let changed = false;
+      for (const [key, item] of Object.entries(squaresData)) {
+        if (item.status === 'drawing' && item.expiresAt && now > item.expiresAt) {
+          deleteSquareFromFirestore(key);
+          delete squaresData[key];
+          changed = true;
+        }
+      }
+      if (changed) {
+        updateStats();
+        scheduleRender();
+      }
+    }, 10000);
 
     function formatCurrentTimestamp() {
       const now = new Date();
@@ -357,7 +375,6 @@
       if (now - lastLockTime < 1500) return;
       lastLockTime = now;
 
-      // Set drawing lock with a 90-second lease expiration
       setDoc(doc(db, "squares", key), {
         handle: handle || 'anonymous',
         imageData: '',
@@ -367,7 +384,6 @@
         expiresAt: now + 90000
       }, { merge: true }).catch(() => {});
 
-      // Heartbeat interval to renew lease while drawing
       if (activeDrawingInterval) clearInterval(activeDrawingInterval);
       activeDrawingInterval = setInterval(() => {
         if (!activeStudioCell) {
@@ -458,7 +474,6 @@
       updateHud(); scheduleRender();
     }
 
-    // Viewport Culling Render Loop (Only renders visible cells)
     function renderWall() {
       const rect = wallCanvas.getBoundingClientRect();
       const w = rect.width, h = rect.height;
@@ -755,6 +770,7 @@
       }
     });
 
+    // Updated click handler with real-time liveness check for "Drawing..." squares
     window.addEventListener('mouseup', (e) => {
       cancelSecretHold();
       viewport.classList.remove('cursor-grabbing');
@@ -766,10 +782,25 @@
 
         const key = `${cell.x},${cell.y}`;
         const target = squaresData[key];
-        if (target && (!target.status || target.status !== 'drawing' || (target.imageData && target.imageData !== ''))) {
+        const now = Date.now();
+
+        if (target && target.status === 'drawing' && (!target.imageData || target.imageData === '')) {
+          // Double-check on click: has the lease expired right now?
+          if (target.expiresAt && now > target.expiresAt) {
+            // It expired! Instantly wipe it and open studio
+            deleteSquareFromFirestore(key);
+            delete squaresData[key];
+            hideInspector();
+            activeStudioCell = cell;
+            document.getElementById('studioSquareBadge').textContent = `(${cell.x}; ${cell.y})`;
+            resetStudioCanvas();
+            document.getElementById('studioModal').classList.remove('hidden');
+          } else {
+            // Still actively being drawn by someone
+            showToast('Square is currently being drawn by someone!', 'error');
+          }
+        } else if (target && target.imageData) {
           showInspector(cell, target, e.clientX, e.clientY);
-        } else if (target && target.status === 'drawing' && (!target.imageData || target.imageData === '')) {
-          showToast('Square is currently being drawn by someone!', 'error');
         } else {
           hideInspector();
           activeStudioCell = cell;
@@ -819,6 +850,7 @@
       }
     }, { passive: false });
 
+    // Updated touch end handler with real-time liveness check
     wallCanvas.addEventListener('touchend', (e) => {
       cancelSecretHold();
       if (holdTriggered) { holdTriggered = false; isDragging = false; dragMoved = false; lastPinchDist = null; return; }
@@ -828,10 +860,22 @@
 
         const key = `${cell.x},${cell.y}`;
         const target = squaresData[key];
-        if (target && (!target.status || target.status !== 'drawing' || (target.imageData && target.imageData !== ''))) {
+        const now = Date.now();
+
+        if (target && target.status === 'drawing' && (!target.imageData || target.imageData === '')) {
+          if (target.expiresAt && now > target.expiresAt) {
+            deleteSquareFromFirestore(key);
+            delete squaresData[key];
+            hideInspector();
+            activeStudioCell = cell;
+            document.getElementById('studioSquareBadge').textContent = `(${cell.x}; ${cell.y})`;
+            resetStudioCanvas();
+            document.getElementById('studioModal').classList.remove('hidden');
+          } else {
+            showToast('Square is currently being drawn by someone!', 'error');
+          }
+        } else if (target && target.imageData) {
           showInspector(cell, target, dragStart.x, dragStart.y);
-        } else if (target && target.status === 'drawing' && (!target.imageData || target.imageData === '')) {
-          showToast('Square is currently being drawn by someone!', 'error');
         } else {
           hideInspector();
           activeStudioCell = cell;
@@ -923,7 +967,6 @@
       let handle = document.getElementById('instaInput').value.trim().replace(/^@+/, '');
       if (!handle) { alert('Enter your Instagram handle!'); return; }
       
-      // Export as compressed WebP image
       const dataUrl = drawCanvas.toDataURL('image/webp', 0.85);
       const key = `${activeStudioCell.x},${activeStudioCell.y}`;
       saveSquareToFirestore(key, handle, dataUrl);
