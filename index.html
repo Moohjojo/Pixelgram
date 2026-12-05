@@ -115,6 +115,11 @@
         <button id="closeInspectorBtn" class="text-zinc-500 hover:text-zinc-300 p-1 rounded-lg">✕</button>
       </div>
 
+      <div class="text-[10px] text-zinc-400 font-mono mb-2.5 px-1 flex items-center gap-1">
+        <span>Published:</span>
+        <span id="inspectorTimestamp" class="text-zinc-200">--</span>
+      </div>
+
       <div class="flex items-center gap-2 mb-3">
         <button id="inspectorLikeBtn" class="flex-1 py-1.5 px-3 rounded-xl bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-xs font-semibold flex items-center justify-center gap-1.5 text-zinc-200 transition">
           <span id="inspectorHeartIcon" class="text-base text-zinc-400 transition">🤍</span>
@@ -275,6 +280,7 @@
     const inspectorLikeBtn = document.getElementById('inspectorLikeBtn');
     const inspectorHeartIcon = document.getElementById('inspectorHeartIcon');
     const inspectorLikesCount = document.getElementById('inspectorLikesCount');
+    const inspectorTimestamp = document.getElementById('inspectorTimestamp');
 
     onSnapshot(collection(db, "squares"), (snapshot) => {
       squaresData = {};
@@ -283,7 +289,7 @@
         squaresData[docSnap.id] = {
           handle: data.handle,
           imageData: data.imageData,
-          timestamp: data.timestamp,
+          timestamp: data.timestamp || formatCurrentTimestamp(),
           status: data.status || 'claimed',
           likes: data.likes || 0,
           likedBy: data.likedBy || {}
@@ -298,6 +304,17 @@
       }
     });
 
+    // Helper to format date & time as YY/MM/DD_HH:MM (e.g., 26/12/5_13:44)
+    function formatCurrentTimestamp() {
+      const now = new Date();
+      const yy = String(now.getFullYear()).slice(-2);
+      const mm = String(now.getMonth() + 1);
+      const dd = String(now.getDate());
+      const hh = String(now.getHours());
+      const min = String(now.getMinutes()).padStart(2, '0');
+      return `${yy}/${mm}/${dd}_${hh}:${min}`;
+    }
+
     function scheduleRender() {
       if (!renderRequested) {
         renderRequested = true;
@@ -311,7 +328,6 @@
     let lastLockTime = 0;
     function lockSquareInFirestore(key, handle) {
       const now = Date.now();
-      // Throttle lock updates to once every 1.5 seconds to save Firestore writes
       if (now - lastLockTime < 1500) return;
       lastLockTime = now;
       setDoc(doc(db, "squares", key), {
@@ -324,10 +340,11 @@
     }
 
     function saveSquareToFirestore(key, handle, imageData) {
+      const pubTimestamp = formatCurrentTimestamp();
       setDoc(doc(db, "squares", key), {
         handle: handle,
         imageData: imageData,
-        timestamp: 'Just now',
+        timestamp: pubTimestamp,
         status: 'claimed',
         likes: 0
       }, { merge: true }).catch(err => showToast('Error saving: check Firestore rules', 'error'));
@@ -480,6 +497,7 @@
 
     function updateInspectorCardContent(data) {
       inspectorLikesCount.textContent = data.likes || 0;
+      inspectorTimestamp.textContent = data.timestamp || '--';
       const clientId = getOrCreateClientId();
       const hasLiked = data.likedBy && data.likedBy[clientId];
       if (hasLiked) {
@@ -503,7 +521,7 @@
       updateInspectorCardContent(data);
       inspectorCard.classList.remove('hidden');
 
-      const cardW = 288, cardH = 150;
+      const cardW = 288, cardH = 170;
       let left = clientX + 14, top = clientY + 14;
       if (left + cardW > window.innerWidth - 12) left = clientX - cardW - 14;
       if (top + cardH > window.innerHeight - 12) top = clientY - cardH - 14;
