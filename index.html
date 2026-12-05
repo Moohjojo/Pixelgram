@@ -116,7 +116,6 @@
       </div>
 
       <div class="flex items-center gap-2 mb-3">
-        <!-- INSTAGRAM LIKE HEART BUTTON -->
         <button id="inspectorLikeBtn" class="flex-1 py-1.5 px-3 rounded-xl bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-xs font-semibold flex items-center justify-center gap-1.5 text-zinc-200 transition">
           <span id="inspectorHeartIcon" class="text-base text-zinc-400 transition">🤍</span>
           <span id="inspectorLikesCount" class="font-mono font-bold">0</span>
@@ -131,7 +130,7 @@
 
   <div id="toastContainer" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 flex flex-col items-center gap-2 pointer-events-none w-full max-w-md px-4"></div>
 
-  <!-- DELETE PIN MODAL -->
+  <!-- DELETE FINISHED DRAWING PIN MODAL -->
   <div id="deletePinModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="w-full max-w-xs sm:max-w-sm bg-zinc-900 border border-red-500/40 rounded-3xl shadow-2xl p-5 text-center space-y-4">
       <h3 class="text-base font-extrabold text-white">Delete Square <span id="deleteTargetCoords" class="text-red-400 font-mono">(0;0)</span>?</h3>
@@ -140,6 +139,21 @@
         <div class="flex items-center gap-2">
           <button type="button" id="cancelDeleteBtn" class="flex-1 py-2 rounded-xl bg-zinc-800 text-xs font-semibold text-zinc-300">Cancel</button>
           <button type="submit" class="flex-1 py-2 rounded-xl bg-red-600 text-xs font-bold text-white">Delete</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- CANCEL ACTIVE PAINTING PIN MODAL -->
+  <div id="cancelDrawingPinModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-xs sm:max-w-sm bg-zinc-900 border border-amber-500/40 rounded-3xl shadow-2xl p-5 text-center space-y-4">
+      <h3 class="text-base font-extrabold text-white">Cancel Drawing at <span id="cancelTargetCoords" class="text-amber-400 font-mono">(0;0)</span>?</h3>
+      <p class="text-xs text-zinc-400">This square is currently stuck drawing. Do you want to cancel and clear it?</p>
+      <form id="cancelDrawingPinForm" class="space-y-3">
+        <input id="cancelDrawingPinInput" type="password" placeholder="Enter PIN" autocomplete="off" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-center text-white font-mono text-sm outline-none focus:border-amber-500" />
+        <div class="flex items-center gap-2">
+          <button type="button" id="closeCancelDrawingModalBtn" class="flex-1 py-2 rounded-xl bg-zinc-800 text-xs font-semibold text-zinc-300">Keep</button>
+          <button type="submit" class="flex-1 py-2 rounded-xl bg-amber-600 text-xs font-bold text-white">Cancel Painting</button>
         </div>
       </form>
     </div>
@@ -278,7 +292,6 @@
       updateStats();
       scheduleRender();
 
-      // Keep inspector live data updated if open
       if (currentInspectedKey && squaresData[currentInspectedKey]) {
         updateInspectorCardContent(squaresData[currentInspectedKey]);
       }
@@ -565,13 +578,25 @@
 
     function startSecretHoldDelete(cell) {
       const key = `${cell.x},${cell.y}`;
-      if (!squaresData[key] || (squaresData[key].status === 'drawing' && (!squaresData[key].imageData || squaresData[key].imageData === ''))) return;
+      const target = squaresData[key];
+      if (!target) return;
+
       holdTimer = setTimeout(() => {
-        document.getElementById('deleteTargetCoords').textContent = `(${cell.x};${cell.y})`;
-        document.getElementById('deletePinModal').classList.remove('hidden');
-        document.getElementById('deletePinInput').value = '';
-        document.getElementById('deletePinInput').focus();
         window.pendingDeleteKey = key;
+        
+        // If it's currently an active "drawing" slot, show cancel painting modal
+        if (target.status === 'drawing' && (!target.imageData || target.imageData === '')) {
+          document.getElementById('cancelTargetCoords').textContent = `(${cell.x};${cell.y})`;
+          document.getElementById('cancelDrawingPinModal').classList.remove('hidden');
+          document.getElementById('cancelDrawingPinInput').value = '';
+          document.getElementById('cancelDrawingPinInput').focus();
+        } else {
+          // Otherwise it's a finished drawing -> show standard delete square modal
+          document.getElementById('deleteTargetCoords').textContent = `(${cell.x};${cell.y})`;
+          document.getElementById('deletePinModal').classList.remove('hidden');
+          document.getElementById('deletePinInput').value = '';
+          document.getElementById('deletePinInput').focus();
+        }
       }, HOLD_DURATION_MS);
     }
 
@@ -584,12 +609,27 @@
       document.getElementById('deletePinModal').classList.add('hidden');
     });
 
+    document.getElementById('closeCancelDrawingModalBtn').addEventListener('click', () => {
+      document.getElementById('cancelDrawingPinModal').classList.add('hidden');
+    });
+
     document.getElementById('deletePinForm').addEventListener('submit', (e) => {
       e.preventDefault();
       if (document.getElementById('deletePinInput').value.trim() === 'mido2010') {
         if (window.pendingDeleteKey) deleteSquareFromFirestore(window.pendingDeleteKey);
         document.getElementById('deletePinModal').classList.add('hidden');
         showToast('Square deleted!', 'success');
+      } else {
+        showToast('Incorrect PIN code!', 'error');
+      }
+    });
+
+    document.getElementById('cancelDrawingPinForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (document.getElementById('cancelDrawingPinInput').value.trim() === 'mido2010') {
+        if (window.pendingDeleteKey) deleteSquareFromFirestore(window.pendingDeleteKey);
+        document.getElementById('cancelDrawingPinModal').classList.add('hidden');
+        showToast('Drawing canceled and cleared!', 'success');
       } else {
         showToast('Incorrect PIN code!', 'error');
       }
