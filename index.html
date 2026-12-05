@@ -304,7 +304,7 @@
       }
     });
 
-    // Helper to format date & time as YY/MM/DD_HH:MM (e.g., 26/12/5_13:44)
+    // Format timestamp as YY/MM/DD_HH:MM (e.g. 26/12/5_13:48)
     function formatCurrentTimestamp() {
       const now = new Date();
       const yy = String(now.getFullYear()).slice(-2);
@@ -850,6 +850,7 @@
       return { x: ((cx - r.left) / r.width) * drawCanvas.width, y: ((cy - r.top) / r.height) * drawCanvas.height };
     }
 
+    let lastLockTime = 0;
     function handleDrawingAction(e) {
       if (!isDrawing) return;
       const p = getPos(e);
