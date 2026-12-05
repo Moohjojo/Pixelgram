@@ -311,7 +311,8 @@
     let lastLockTime = 0;
     function lockSquareInFirestore(key, handle) {
       const now = Date.now();
-      if (now - lastLockTime < 1000) return;
+      // Throttle lock updates to once every 1.5 seconds to save Firestore writes
+      if (now - lastLockTime < 1500) return;
       lastLockTime = now;
       setDoc(doc(db, "squares", key), {
         handle: handle || 'anonymous',
